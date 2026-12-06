@@ -18,6 +18,7 @@ github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
 | **`lib/grpcpq`** | gRPC building blocks: PQ TLS creds, per-RPC PQ-info interceptors, ML-DSA request-auth interceptors (server+client), replay/skew protection, reference `Greeter` service |
 | **`lib/aws/awsx`** | Local-only AWS SDK v2 config with fake credentials, endpoint guard, and TLS transport reporting |
 | **`lib/aws/{s3,kms,secretsmanager,dynamodb}`** | Small service wrappers used by the standalone Floci examples |
+| **`lib/gcp/gcs`** | Official Cloud Storage SDK client restricted to a local HTTP emulator, with a bucket and object round trip |
 | **`lib/oqsx`** | Optional cgo/liboqs KEM helpers under the `liboqs` build tag |
 
 ## Quick taste: KEM + signature in ten lines

@@ -1,0 +1,49 @@
+{{- if not .Values.tlsSecretName }}{{ fail "tlsSecretName is required (Secret keys: server.crt, server.key)" }}{{ end }}
+{{- if not (has .Values.mode (list "rest" "grpc")) }}{{ fail "mode must be rest or grpc" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-gopq
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gopq
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gopq
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+      containers:
+        - name: gopq
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["{{ .Values.mode }}", "serve", "--addr", ":{{ .Values.service.port }}", "--cert-dir", "/certs"{{ if eq .Values.mode "rest" }}, "--strict-tls13", "--no-sign"{{ end }}]
+          ports:
+            - name: tls
+              containerPort: {{ .Values.service.port }}
+          readinessProbe:
+            exec:
+              command: ["gopq", "check", "localhost:{{ .Values.service.port }}", "--insecure", "--require-pq"]
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          volumeMounts:
+            - name: tls
+              mountPath: /certs
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ .Values.tlsSecretName | quote }}

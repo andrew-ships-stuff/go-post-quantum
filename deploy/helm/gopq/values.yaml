@@ -1,0 +1,11 @@
+image:
+  repository: gopq
+  tag: local
+  pullPolicy: IfNotPresent
+mode: rest # rest or grpc
+replicaCount: 1
+tlsSecretName: "" # required; must contain server.crt and server.key
+service:
+  type: ClusterIP
+  port: 8443
+resources: {}

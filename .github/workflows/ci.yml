@@ -81,9 +81,11 @@ jobs:
         run: make mysql-sign-test
       - name: Local AWS SDK examples
         run: make aws-test
+      - name: Local GCP Cloud Storage SDK example
+        run: make gcp-test
       - name: Stop local services
         if: always() && steps.checkout.outcome == 'success'
-        run: make docker-down aws-down
+        run: make docker-down aws-down gcp-down
 
   liboqs:
     name: liboqs Docker build

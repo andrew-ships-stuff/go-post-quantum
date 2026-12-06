@@ -19,8 +19,10 @@ make mysql-test        # Go -> MySQL 26.10, strict PQ KEX and certificate valida
 make mysql-inventory   # read-only PQC settings and live session report
 make mysql-sign-test   # MySQL CLI -> MySQL with ML-DSA-65 certificates
 make aws-test          # S3, KMS, Secrets Manager, DynamoDB against Floci
+make gcp-test          # Cloud Storage against fake-gcs-server
 make docker-down
 make aws-down
+make gcp-down
 ```
 
 ## Topology overview
@@ -34,6 +36,9 @@ make aws-down
 | server/server | orders -> warehouse | `pqchan` hybrid KEX, ML-DSA mutual identity, AES-GCM records | `make docker-test` prints transcript and responses |
 | client/client | peer-a <-> peer-b | same `pqchan` protocol on both peers | `make peer-test` prints handshake and acknowledgement |
 | local AWS SDK | Go -> Floci | functional AWS API emulation over **HTTP**, no PQ TLS | `make aws-test` reports `HTTP: no TLS or PQ transport` |
+| local GCP SDK | Go -> fake-gcs-server | functional Cloud Storage emulation over **HTTP**, no PQ TLS | `make gcp-test` reports `HTTP emulator; no TLS or PQ key exchange` |
+
+The GCP Compose file is `deploy/gcp/docker-compose.gcp.yml`. See [GCP Examples](GCP-Examples.md) for the Go client and local-only guard.
 
 ## Compose services (`deploy/docker-compose.yml`)
 

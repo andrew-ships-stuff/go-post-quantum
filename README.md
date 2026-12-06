@@ -166,6 +166,8 @@ for the GitHub wiki:
 | [pqchan Protocol](docs/PQChan-Protocol.md) | Wire-level spec: handshake, key schedule, record format, trust model |
 | [gRPC Request Auth](docs/gRPC-Request-Auth.md) | ML-DSA request auth: metadata, signed payload, replay/skew protection |
 | [Docker Examples](docs/Docker-Examples.md) | Local Compose topologies: REST, gRPC, pqchan, nginx, MySQL, Floci |
+| [GCP Examples](docs/GCP-Examples.md) | Local Cloud Storage SDK example and transport limits |
+| [Kubernetes and Helm](docs/Kubernetes-Helm.md) | TLS Secret, chart install, and negotiated-group probe |
 | [Security Notes](docs/Security-Notes.md) | Caveats, trust models, secret hygiene, known limitations |
 | [Development](docs/Development.md) | Dev loop, Makefile, code generation, CI, contributing workflow |
 
