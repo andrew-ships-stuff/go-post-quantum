@@ -1,10 +1,11 @@
 # go-post-quantum
 
 <!--
-  docs/ is the source of truth for the GitHub wiki. Edit pages here, in the
-  repo, and let them flow to the wiki; Home.md is the wiki's home page.
-  Inter-page links use .md suffixes so they resolve when browsing the repo;
-  a wiki sync should rewrite `Page-Name.md` links to `Page-Name`.
+  docs/ is the source of truth for the GitHub wiki; Home.md is the wiki's
+  home page. The wiki-sync workflow (.github/workflows/wiki-sync.yml) mirrors
+  this directory to the wiki on every push to master and rewrites links for
+  the wiki: `Page-Name.md` -> `Page-Name` (inter-page) and `../FILE.md` ->
+  absolute github.com blob URLs (repo-only files). Do not hand-edit the wiki.
 -->
 
 **The one-stop toolkit for preparing Go services for the post-quantum era.**

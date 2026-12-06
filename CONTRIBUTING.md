@@ -57,6 +57,9 @@ library in other projects. The extended documentation lives in `docs/`, which
 is also the source of truth for the GitHub wiki (`docs/Home.md` is the wiki
 home page). When you change a CLI flag, a library API, a protocol detail, or
 a Docker topology, update the matching wiki page in the same pull request.
+On every merge to `master`, the `wiki-sync` workflow mirrors `docs/` to the
+GitHub wiki automatically — see [docs/Development.md](docs/Development.md)
+for how it works and the token it needs.
 
 Run the relevant checks before requesting review:
 

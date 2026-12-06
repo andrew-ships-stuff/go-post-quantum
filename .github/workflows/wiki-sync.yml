@@ -1,0 +1,46 @@
+name: wiki-sync
+
+# Mirror docs/ (the documentation source of truth) into the GitHub wiki.
+#
+# Runs only after changes land on master (plus manual dispatch), so pull
+# request code can never reach the WIKI_SYNC_TOKEN secret. The wiki push
+# authenticates with that secret — a classic PAT with `repo` scope — because
+# GITHUB_TOKEN cannot write to wikis and fine-grained PATs do not support
+# them. GITHUB_TOKEN itself stays read-only here.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'docs/**'
+      - 'scripts/wiki-sync.sh'
+      - '.github/workflows/wiki-sync.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Compute the sync and print the diff, but do not push'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync docs/ to the GitHub wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sync wiki from docs/
+        env:
+          WIKI_SYNC_TOKEN: ${{ secrets.WIKI_SYNC_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: ./scripts/wiki-sync.sh

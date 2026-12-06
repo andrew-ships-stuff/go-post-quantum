@@ -127,9 +127,21 @@ regression test.
   flag, protocol detail, or Docker topology changes, update the matching page
   in the same pull request.
 - Inter-page links use `.md` suffixes so they resolve when browsing the
-  repository. A future wiki sync (planned: a `gh` CLI–driven job on `master`)
-  will push `docs/` to the GitHub wiki and should rewrite `Page-Name.md`
-  links to `Page-Name`.
+  repository. The **wiki-sync** workflow (`.github/workflows/wiki-sync.yml` +
+  `scripts/wiki-sync.sh`) mirrors `docs/` to the wiki on every push to
+  `master` (paths-filtered to `docs/`, the script, and the workflow itself;
+  also manual dispatch with an optional `dry_run` input). It rewrites
+  `Page-Name.md` links to `Page-Name`, converts `../FILE.md` links to
+  absolute `github.com/.../blob/master/FILE.md` URLs, and pushes with the
+  `github-actions[bot]` identity. The wiki is fully generated: manual edits
+  there are overwritten by the next sync.
+- The workflow authenticates with the `WIKI_SYNC_TOKEN` repository secret: a
+  **classic PAT with `repo` scope**. `GITHUB_TOKEN` cannot write to wikis and
+  fine-grained PATs do not support them. The job runs only on `master` (never
+  on pull requests), so untrusted code cannot reach the secret, and
+  `GITHUB_TOKEN` itself stays read-only. The wiki must be enabled and
+  initialized once (create the first page via the web UI) before the first
+  sync can push.
 - Keep security claims precise: a post-quantum key exchange does not imply a
   post-quantum certificate signature. When a transport or Docker example
   changes, add the relevant topology or CLI output to the PR description and
