@@ -6,7 +6,7 @@
 
 **The one-stop toolkit for preparing Go services for the post-quantum era.**
 
-A `pq` cobra CLI, an importable `lib/` package suite, and three runnable service patterns —
+A `gopq` cobra CLI, an importable `lib/` package suite, and three runnable service patterns —
 **REST**, **gRPC**, and **service-to-service channels** — secured with NIST-standardized
 post-quantum cryptography built **purely on the Go standard library**:
 
@@ -27,7 +27,7 @@ No cgo. No third-party crypto. One static binary.
 - [Requirements](#requirements)
 - [Building](#building)
 - [60-second tour](#60-second-tour)
-- [CLI catalog (`pq`)](#cli-catalog-pq)
+- [CLI catalog (`gopq`)](#cli-catalog-gopq)
 - [Building your own services](#building-your-own-services)
 - [Library guide (`lib/`)](#library-guide-lib)
 - [Security notes & caveats](#security-notes--caveats)
@@ -63,8 +63,8 @@ component is later broken. That is exactly what TLS 1.3's `X25519MLKEM768` group
 
 > **The golden rule of quantum-safe Go TLS: never set `tls.Config.CurvePreferences`.**
 > When it's `nil`, Go's default group list includes the post-quantum hybrid. An explicit
-> list of classical curves silently disables post-quantum key exchange. `pq tlsconfig`
-> prints the full guide; `pq check --classical` demonstrates the failure mode live.
+> list of classical curves silently disables post-quantum key exchange. `gopq tlsconfig`
+> prints the full guide; `gopq check --classical` demonstrates the failure mode live.
 
 ---
 
@@ -85,8 +85,8 @@ component is later broken. That is exactly what TLS 1.3's `X25519MLKEM768` group
 git clone https://github.com/andrew-ships-stuff/go-post-quantum
 cd go-post-quantum
 
-go build -o bin/pq .        # the CLI
-./bin/pq version            # sanity check
+go build -o bin/gopq .      # the CLI
+./bin/gopq version            # sanity check
 
 go test ./...               # library test suite
 go vet ./... && gofmt -l .  # hygiene (both should be clean/empty)
@@ -111,39 +111,39 @@ PATH="$(go env GOPATH)/bin:$PATH" protoc --proto_path=proto \
 
 ```sh
 # 1. What does this toolchain give me?
-./bin/pq version
+./bin/gopq version
 
 # 2. Generate post-quantum key material (ML-KEM + ML-DSA, PEM files)
-./bin/pq keys gen --dir keys --name demo
+./bin/gopq keys gen --dir keys --name demo
 
 # 3. Watch a full post-quantum handshake inside one process
-./bin/pq s2s demo
+./bin/gopq s2s demo
 
 # 4. Serve a quantum-safe REST API and inspect the negotiated group
-./bin/pq rest serve --addr :8443 &
-./bin/pq check localhost:8443 --insecure
-./bin/pq rest call --url https://localhost:8443/pqinfo --insecure
+./bin/gopq rest serve --addr :8443 &
+./bin/gopq check localhost:8443 --insecure
+./bin/gopq rest call --url https://localhost:8443/pqinfo --insecure
 
 # 5. Serve quantum-safe gRPC and call it
-./bin/pq grpc serve --addr :9443 &
-./bin/pq grpc call --addr localhost:9443 --name Ada
+./bin/gopq grpc serve --addr :9443 &
+./bin/gopq grpc call --addr localhost:9443 --name Ada
 
 # 6. Probe the real world: is *this* site post-quantum?
-./bin/pq check cloudflare.com
+./bin/gopq check cloudflare.com
 
 # 7. What does post-quantum cost on this machine?
-./bin/pq bench --quick
+./bin/gopq bench --quick
 ```
 
 ---
 
-## CLI catalog (`pq`)
+## CLI catalog (`gopq`)
 
 Every command below is implemented in `cmd/` on top of the `lib/` packages — the CLI is
 a thin, documented surface over the library.
 
 ```
-pq
+gopq
 ├── keys      gen | inspect        post-quantum key material (PEM)
 ├── kem       demo | hybrid        ML-KEM round trip; hybrid X25519MLKEM768 exchange
 ├── sig       demo | paramsets     ML-DSA sign/verify; parameter-set sizes
@@ -156,10 +156,10 @@ pq
 └── version                        toolchain + PQC support summary
 ```
 
-### `pq version`
+### `gopq version`
 
 ```
-pq 0.1.0
+gopq 0.1.0
 go go1.27.4 (darwin/arm64)
 
 Post-quantum support in this Go toolchain:
@@ -170,7 +170,7 @@ Post-quantum support in this Go toolchain:
   crypto/hpke   HPKE (RFC 9180)                ✓ stdlib
 ```
 
-### `pq keys` — post-quantum key material
+### `gopq keys` — post-quantum key material
 
 | Subcommand | Flags | Purpose |
 |---|---|---|
@@ -178,7 +178,7 @@ Post-quantum support in this Go toolchain:
 | `inspect` | `FILE…` | Identify a PEM: type, sizes, fingerprint |
 
 ```
-$ ./bin/pq keys gen --dir keys --name demo
+$ ./bin/gopq keys gen --dir keys --name demo
 Generated demo key material in keys:
 
   KEM  (key encapsulation)  ML-KEM-768
@@ -194,9 +194,9 @@ Treat *.key files like passwords. Share only *.pub files.
 
 `keys/` and `certs/` are gitignored — runtime secret material is never committed.
 
-### `pq kem` — key encapsulation
+### `gopq kem` — key encapsulation
 
-`pq kem demo [--set 768|1024]` walks the three FIPS 203 steps (KeyGen → Encaps → Decaps):
+`gopq kem demo [--set 768|1024]` walks the three FIPS 203 steps (KeyGen → Encaps → Decaps):
 
 ```
 2. Encapsulate (sender side)
@@ -209,15 +209,15 @@ Treat *.key files like passwords. Share only *.pub files.
 Sizes: public=1184  ciphertext=1088  shared=32
 ```
 
-`pq kem hybrid` runs the **exact construction TLS uses for X25519MLKEM768**
+`gopq kem hybrid` runs the **exact construction TLS uses for X25519MLKEM768**
 (`lib/hybrid`): the initiator posts X25519 + ML-KEM-768 public keys, the responder
 encapsulates and replies with an ephemeral X25519 key share + ciphertext, and both sides
 derive the same 64-byte hybrid secret (`X25519 secret || ML-KEM secret`) — then expand it
 to direction-separated AES-256-GCM channel keys via HKDF.
 
-### `pq sig` — post-quantum signatures
+### `gopq sig` — post-quantum signatures
 
-`pq sig demo [--set 44|65|87] [--message …] [--context …]` signs, verifies, then proves
+`gopq sig demo [--set 44|65|87] [--message …] [--context …]` signs, verifies, then proves
 the signature rejects a tampered message **and** a wrong signing context (ML-DSA context
 binding, via `mldsa.Options.Context`):
 
@@ -229,12 +229,12 @@ binding, via `mldsa.Options.Context`):
 Sizes: public=1952 signature=3309 (compare: Ed25519 public=32 signature=64)
 ```
 
-`pq sig paramsets` prints the FIPS 204 table (44/65/87 → sizes, NIST levels).
+`gopq sig paramsets` prints the FIPS 204 table (44/65/87 → sizes, NIST levels).
 
-### `pq check` — probe any TLS server
+### `gopq check` — probe any TLS server
 
 ```
-pq check TARGET [--insecure] [--classical] [--require-pq] [--timeout 8s] [--json]
+gopq check TARGET [--insecure] [--classical] [--require-pq] [--timeout 8s] [--json]
 ```
 
 `TARGET` is a URL (`https://host[:port]`), `host`, or `host:port` (default 443). It dials
@@ -243,7 +243,7 @@ second time with an explicitly classical `CurvePreferences` list to demonstrate 
 fallback story; `--require-pq` exits 2 when no PQ group was negotiated (CI-friendly).
 
 ```
-$ ./bin/pq check cloudflare.com
+$ ./bin/gopq check cloudflare.com
 cloudflare.com:443
   TLS version:       TLS 1.3
   Cipher suite:      TLS_AES_128_GCM_SHA256
@@ -254,13 +254,13 @@ cloudflare.com:443
   → this connection is secure against 'harvest now, decrypt later' attacks
 ```
 
-### `pq tlsconfig`
+### `gopq tlsconfig`
 
 Prints the full configuration guide: the golden rule, correct/strict/wrong configs, the
 Go-version timeline, kill switches (`GODEBUG=tlsmlkem=0`, `GODEBUG=tlssecpmlkem=0`), and
 the known group-ID table (including the historical `0x6399` draft curve).
 
-### `pq bench` — what does PQ cost?
+### `gopq bench` — what does PQ cost?
 
 `[--quick] [--iters N]`. Single-threaded ops/sec for ML-KEM (keygen/encaps/decaps),
 ML-DSA (sign/verify), X25519, Ed25519, RSA-2048, plus an end-to-end **TLS 1.3 handshake
@@ -283,7 +283,7 @@ Read it this way: a PQ-capable TLS handshake costs **sub-millisecond** here; the
 keygen you pay is on the *client* side per connection, while servers only encapsulate
 (cheap).
 
-### `pq rest` — quantum-safe REST API
+### `gopq rest` — quantum-safe REST API
 
 | Subcommand | Flags |
 |---|---|
@@ -296,7 +296,7 @@ serves `lib/restapi`: `/`, `/pqinfo`, `/echo` (ML-DSA-signed), `/healthz`,
 `X-PQ-Cipher-Suite` headers and per-request server logs of the negotiated group.
 
 ```
-$ ./bin/pq rest call --url https://localhost:8443/pqinfo --insecure
+$ ./bin/gopq rest call --url https://localhost:8443/pqinfo --insecure
 — connection to localhost:8443 —
   negotiated group:   X25519MLKEM768 (0x11ec (4588))
   post-quantum:       true
@@ -311,7 +311,7 @@ against the key it presents, and prints the verification result:
   signing key fingerprint: sha256:7f:ed:d3:20:…:8e:cc
 ```
 
-### `pq grpc` — quantum-safe gRPC
+### `gopq grpc` — quantum-safe gRPC
 
 | Subcommand | Flags |
 |---|---|
@@ -329,7 +329,7 @@ Two independent PQ protections (see `lib/grpcpq`):
    Clock-skew and replay (nonce) checks included.
 
 ```
-$ ./bin/pq grpc call --addr localhost:9443 --name Ada
+$ ./bin/gopq grpc call --addr localhost:9443 --name Ada
 reply: Hello, Ada! This greeting crossed a post-quantum secured channel.
   key exchange:  X25519MLKEM768 (0x11ec) ✓
   cipher suite:  TLS_AES_128_GCM_SHA256
@@ -350,7 +350,7 @@ error: rpc error: code = Unknown desc = grpcpq: missing x-pq-signature metadata 
 > `grpc.WithChain*Interceptor` APIs exclusively. If you ever see "HEADERS but no DATA",
 > check for deprecated interceptor options first.
 
-### `pq s2s` — service-to-service post-quantum channels
+### `gopq s2s` — service-to-service post-quantum channels
 
 | Subcommand | Flags |
 |---|---|

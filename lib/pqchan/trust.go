@@ -58,7 +58,7 @@ func TrustKeys(pubs ...pqsig.PublicKey) *TrustSet {
 }
 
 // TrustFromFiles loads public keys from PEM files (as produced by
-// `pq keys gen` or pqsig.MarshalPublicPEM) into an explicit TrustSet.
+// `gopq keys gen` or pqsig.MarshalPublicPEM) into an explicit TrustSet.
 func TrustFromFiles(paths ...string) (*TrustSet, error) {
 	t := &TrustSet{
 		keys:     make(map[string]struct{}),

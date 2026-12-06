@@ -29,7 +29,7 @@ built on lib/pqchan:
   Records:    AES-256-GCM with per-direction sequence-number binding
               (integrity, replay, and reordering protection)
 
-` + "  pq s2s demo" + ` runs both endpoints in one process (zero setup — the\nfastest way to see it work). ` + "pq s2s serve/call" + ` run it across\nprocesses with on-disk identities.`,
+` + "  gopq s2s demo" + ` runs both endpoints in one process (zero setup — the\nfastest way to see it work). ` + "gopq s2s serve/call" + ` run it across\nprocesses with on-disk identities.`,
 }
 
 // s2s message types shared by serve/call.
@@ -72,7 +72,7 @@ var s2sServeCmd = &cobra.Command{
 		fmt.Printf("pqchan service %q listening on %s\n", s2sName, l.Addr())
 		fmt.Printf("identity: %s (fingerprint %s)\n",
 			filepath.Join(s2sKeysDir, s2sName+".sig.key"), opts.Identity.Public().Fingerprint())
-		fmt.Println("try: pq s2s call --addr " + l.Addr().String() + " --message hello")
+		fmt.Println("try: gopq s2s call --addr " + l.Addr().String() + " --message hello")
 
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()

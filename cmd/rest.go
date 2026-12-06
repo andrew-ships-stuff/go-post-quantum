@@ -47,11 +47,11 @@ you can watch post-quantum negotiation happen live.
 
 Try it:
 
-  pq rest serve --addr :8443
+  gopq rest serve --addr :8443
   # in another terminal (modern browsers & Go/curl-with-BoringSSL clients
   # negotiate the PQ group; stock curl on this machine may not):
-  pq rest call --url https://localhost:8443/pqinfo --insecure
-  pq check localhost:8443 --insecure`,
+  gopq rest call --url https://localhost:8443/pqinfo --insecure
+  gopq check localhost:8443 --insecure`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		certFile, keyFile, created, err := tlsq.EnsureCertFiles(restCertDir,
 			[]string{"localhost"}, []string{"127.0.0.1", "::1"}, 90*24*time.Hour)
@@ -90,8 +90,8 @@ Try it:
 		fmt.Println(tlsq.Notice())
 		fmt.Printf("Serving on %s — try:\n", restAddr)
 		fmt.Printf("  curl -k https://localhost%s/            (adjust port if changed)\n", restAddr)
-		fmt.Printf("  pq rest call --url https://localhost%s/pqinfo --insecure\n", restAddr)
-		fmt.Printf("  pq check localhost%s --insecure\n", restAddr)
+		fmt.Printf("  gopq rest call --url https://localhost%s/pqinfo --insecure\n", restAddr)
+		fmt.Printf("  gopq check localhost%s --insecure\n", restAddr)
 		fmt.Println()
 
 		// Graceful shutdown on SIGINT/SIGTERM.

@@ -51,9 +51,9 @@ var grpcServeCmd = &cobra.Command{
 
 Try it:
 
-  pq grpc serve --addr :9443
-  pq grpc call --addr localhost:9443 --name Ada
-  pq grpc call --addr localhost:9443 --stream`,
+  gopq grpc serve --addr :9443
+  gopq grpc call --addr localhost:9443 --name Ada
+  gopq grpc call --addr localhost:9443 --stream`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		certFile, keyFile, created, err := tlsq.EnsureCertFiles(grpcCertDir,
 			[]string{"localhost", "*.localhost"}, []string{"127.0.0.1", "::1"}, 90*24*time.Hour)
@@ -118,7 +118,7 @@ Try it:
 		fmt.Println()
 		fmt.Println(tlsq.Notice())
 		fmt.Printf("gRPC serving on %s (TLS, quantum-safe defaults)\n", grpcAddr)
-		fmt.Printf("try: pq grpc call --addr %s --name Ada\n\n", lis.Addr())
+		fmt.Printf("try: gopq grpc call --addr %s --name Ada\n\n", lis.Addr())
 
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()

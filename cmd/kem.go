@@ -28,7 +28,7 @@ var kemDemoCmd = &cobra.Command{
   3. Decaps    — the secret key holder recovers the same shared secret
 
 This is exactly the primitive behind TLS's X25519MLKEM768 hybrid group
-(try ` + "`pq kem hybrid`" + ` to see the full hybrid construction).`,
+(try ` + "`gopq kem hybrid`" + ` to see the full hybrid construction).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		set, err := mlkemx.ParseSet(kemSetFlag)
 		if err != nil {

@@ -36,7 +36,7 @@ For a name N and directory D you get four files:
   D/N.sig.key   ML-DSA private key (secret seed — mode 0600)
   D/N.sig.pub   ML-DSA verification key (public)
 
-These are the identities used by ` + "`pq s2s`" + ` (service-to-service channels)
+These are the identities used by ` + "`gopq s2s`" + ` (service-to-service channels)
 and can be imported by any program using lib/mlkemx and lib/pqsig.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := os.MkdirAll(keysDir, 0o700); err != nil {

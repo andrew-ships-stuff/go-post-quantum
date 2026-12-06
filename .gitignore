@@ -1,5 +1,5 @@
 # ── Runtime-generated secret material — NEVER commit ─────────────────────
-# Created on first run of `pq rest serve`, `pq grpc serve`, `pq s2s *`:
+# Created on first run of `gopq rest serve`, `gopq grpc serve`, `gopq s2s *`:
 keys/
 certs/
 *.pem
@@ -10,7 +10,7 @@ tofu-*.json
 # ── Build artifacts ───────────────────────────────────────────────────────
 bin/
 dist/
-/pq
+/gopq
 *.exe
 *.test
 coverage.out

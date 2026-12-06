@@ -1,4 +1,4 @@
-// Package cmd implements the `pq` command-line interface: a one-stop
+// Package cmd implements the `gopq` command-line interface: a one-stop
 // post-quantum toolkit for building, inspecting, and benchmarking quantum-
 // safe Go services (REST, gRPC, and service-to-service channels).
 package cmd
@@ -16,9 +16,9 @@ import (
 var Version = "0.1.0"
 
 var rootCmd = &cobra.Command{
-	Use:   "pq",
+	Use:   "gopq",
 	Short: "Post-quantum toolkit for Go services",
-	Long: `pq — the post-quantum toolkit for Go services.
+	Long: `gopq — the post-quantum toolkit for Go services.
 
 This CLI is the interactive companion to the go-post-quantum library. It
 demonstrates and exercises post-quantum cryptography (PQC) built on the Go
@@ -31,20 +31,20 @@ standard library:
 
 Command tour:
 
-  pq keys gen          Generate ML-KEM and ML-DSA key material (PEM files)
-  pq kem demo          Run a full ML-KEM encapsulation/decapsulation round trip
-  pq kem hybrid        Run the X25519 + ML-KEM-768 hybrid exchange (as TLS uses)
-  pq sig demo          Sign and verify a message with ML-DSA
-  pq check HOST        Probe any TLS server and report its key exchange group
-  pq tlsconfig         Print the quantum-safe TLS configuration guide
-  pq bench             Benchmark PQ vs classical primitives on this machine
+  gopq keys gen         Generate ML-KEM and ML-DSA key material (PEM files)
+  gopq kem demo         Run a full ML-KEM encapsulation/decapsulation round trip
+  gopq kem hybrid       Run the X25519 + ML-KEM-768 hybrid exchange (as TLS uses)
+  gopq sig demo         Sign and verify a message with ML-DSA
+  gopq check HOST       Probe any TLS server and report its key exchange group
+  gopq tlsconfig        Print the quantum-safe TLS configuration guide
+  gopq bench            Benchmark PQ vs classical primitives on this machine
 
-  pq rest serve        Run a quantum-safe REST API (TLS 1.3 + hybrid PQ)
-  pq rest call         Call it and inspect the negotiated post-quantum group
-  pq grpc serve        Run a quantum-safe gRPC service
-  pq grpc call         Call it (optional ML-DSA request authentication)
-  pq s2s demo          Service-to-service PQ channel: full in-process demo
-  pq s2s serve/call    Run the service-to-service channel across processes
+  gopq rest serve       Run a quantum-safe REST API (TLS 1.3 + hybrid PQ)
+  gopq rest call        Call it and inspect the negotiated post-quantum group
+  gopq grpc serve       Run a quantum-safe gRPC service
+  gopq grpc call        Call it (optional ML-DSA request authentication)
+  gopq s2s demo         Service-to-service PQ channel: full in-process demo
+  gopq s2s serve/call   Run the service-to-service channel across processes
 
 Everything under lib/ is an importable Go package — see the README for
 library usage examples.
@@ -82,7 +82,7 @@ var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Show version and environment details",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("pq %s\n", Version)
+		fmt.Printf("gopq %s\n", Version)
 		fmt.Printf("go %s (%s/%s)\n", runtime.Version(), runtime.GOOS, runtime.GOARCH)
 		fmt.Println()
 		fmt.Println("Post-quantum support in this Go toolchain:")

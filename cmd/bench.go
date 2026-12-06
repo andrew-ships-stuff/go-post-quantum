@@ -45,7 +45,7 @@ second on this machine; your mileage will vary.`,
 			iters /= 4
 		}
 		w := cmd.OutOrStdout()
-		fmt.Fprintf(w, "pq bench — %s %s/%s, base iterations %d\n\n",
+		fmt.Fprintf(w, "gopq bench — %s %s/%s, base iterations %d\n\n",
 			runtime.Version(), runtime.GOOS, runtime.GOARCH, iters)
 		return runBench(w, iters)
 	},

@@ -28,16 +28,16 @@ port 443).
 Examples:
 
   # Probe Cloudflare (known to support post-quantum key exchange):
-  pq check https://cloudflare.com
+  gopq check https://cloudflare.com
 
   # Probe your local quantum-safe REST server:
-  pq check localhost:8443 --insecure
+  gopq check localhost:8443 --insecure
 
   # Show the classical fallback as well (client offers only classical groups):
-  pq check cloudflare.com --classical
+  gopq check cloudflare.com --classical
 
   # CI-style: fail (exit 2) if the server did not negotiate a PQ group:
-  pq check staging.example.com --require-pq
+  gopq check staging.example.com --require-pq
 
 Exit codes: 0 = connected, 1 = connection error, 2 = connected but
 --require-pq was not satisfied.`,
@@ -164,7 +164,7 @@ func printProbeResult(address string, r *probeResult) {
 		fmt.Println("  → this connection is secure against 'harvest now, decrypt later' attacks")
 	} else if r.Version == "TLS 1.3" {
 		fmt.Println("  → TLS 1.3 but classical key exchange: the server or client disabled the PQ groups.")
-		fmt.Println("    Server-side fix: leave tls.Config.CurvePreferences unset (see `pq tlsconfig`).")
+		fmt.Println("    Server-side fix: leave tls.Config.CurvePreferences unset (see `gopq tlsconfig`).")
 	} else {
 		fmt.Println("  → pre-TLS 1.3: post-quantum hybrid groups require TLS 1.3.")
 	}

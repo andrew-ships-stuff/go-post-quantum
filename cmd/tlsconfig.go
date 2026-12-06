@@ -109,7 +109,7 @@ WRONG (disables post-quantum key exchange):
 			fmt.Printf("  %-24s 0x%-6x %-6s %s\n", info.Name, uint16(info.ID), pq, info.Description)
 		}
 		fmt.Println()
-		fmt.Println("Try it live:  pq check cloudflare.com")
+		fmt.Println("Try it live:  gopq check cloudflare.com")
 		fmt.Println("This repo:    lib/tlsq (ServerConfig, StrictServerConfig, Inspect)")
 	},
 }

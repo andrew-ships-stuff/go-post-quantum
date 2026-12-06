@@ -14,7 +14,7 @@ import (
 )
 
 // GreeterServer is a reference Greeter implementation shared by the CLI
-// (`pq grpc serve`), the examples, and the Docker compose stack. It fills
+// (`gopq grpc serve`), the examples, and the Docker compose stack. It fills
 // each reply with the PQInfo recorded by the PQ interceptors, so clients can
 // observe the post-quantum key exchange that carried their RPC.
 type GreeterServer struct {
