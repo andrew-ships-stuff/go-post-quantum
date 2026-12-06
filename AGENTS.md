@@ -33,5 +33,7 @@ working tree.
   relevant to the edit. Report which checks actually ran and any limitation.
 - For Docker changes, verify versions inside the nginx/MySQL images and run a
   real handshake or query. A successful build alone is not PQ evidence.
-- Update `README.md`, `CONTRIBUTING.md`, and tests when contributor-facing
-  behavior changes. Keep future work in the local `PLAN.md` when available.
+- Update `README.md`, the matching `docs/` wiki pages, `CONTRIBUTING.md`,
+  and tests when contributor-facing behavior changes. `docs/` is the source
+  of truth for the GitHub wiki; keep the README focused on objective, build,
+  run, and library usage. Keep future work in the local `PLAN.md` when available.
