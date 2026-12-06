@@ -61,6 +61,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        id: checkout
         with:
           persist-credentials: false
       - name: Build and verify local Docker images
@@ -78,7 +79,7 @@ jobs:
       - name: Local AWS SDK examples
         run: make aws-test
       - name: Stop local services
-        if: always()
+        if: always() && steps.checkout.outcome == 'success'
         run: make docker-down aws-down
 
   liboqs:
