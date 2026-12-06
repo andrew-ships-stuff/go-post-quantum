@@ -37,7 +37,7 @@ No cgo. No third-party crypto. One static binary.
 | [GCP Examples](GCP-Examples.md) | Cloud Storage with the official Go SDK and a local HTTP emulator |
 | [Azure Examples](Azure-Examples.md) | Blob Storage with the official Go SDK and local Azurite |
 | [Kubernetes and Helm](Kubernetes-Helm.md) | REST and gRPC deployments with mounted certificates and PQ readiness checks |
-| [Certificate Signing](Certificate-Signing.md) | Classical X.509 CA issuance and separate ML-DSA application signatures |
+| [Certificate Signing](Certificate-Signing.md) | ECDSA and ML-DSA-65 X.509 CA issuance, TLS verification, and application signatures |
 | [Cloudflare and workerd](Cloudflare-Workerd.md) | Local Worker to Go origin group measurement and Cloudflare settings |
 | [Security Notes](Security-Notes.md) | Threat-model caveats, trust models, secret hygiene, and known limitations |
 | [Development](Development.md) | Repository layout, dev loop, Makefile targets, CI, and contributing workflow |

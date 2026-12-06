@@ -132,7 +132,11 @@ explicit or TOFU:
 | Mode | Constructor | Behavior |
 |---|---|---|
 | Explicit (recommended) | `TrustKeys(pubs...)`, `TrustFromFiles(paths...)`, `TrustFromGlob(pattern)` | Fixed set of authorized ML-DSA public keys (fingerprints); unknown peers rejected. The glob constructor rejects an empty match. Distribute service identities out-of-band. |
-| TOFU | `TrustTOFU(path)` | First peer identity seen is pinned to a JSON file (`{"version":1,"pins":{fingerprint:{key_pem,fingerprint,pinned_at}}}`), written atomically (tmp + rename, mode `0600`). Convenient for demos/self-hosted; inherits SSH's first-use weakness — a MITM on the *very first* connection is trusted. |
+| TOFU | `TrustTOFU(path)` | First peer identity with a valid handshake signature is pinned to a JSON file (`{"version":1,"pins":{fingerprint:{key_pem,fingerprint,pinned_at}}}`), written atomically (tmp + rename, mode `0600`). Each file accepts exactly one peer; replacement keys are rejected. Convenient for demos/self-hosted; inherits SSH's first-use weakness — a MITM on the *very first* connection is trusted. |
+
+Older demo runs may have accumulated multiple pins in one file. The loader
+rejects that ambiguous state; inspect it and recreate the demo trust file
+only after confirming the intended peer identity out of band.
 
 `gopq s2s serve/call` map these to `--trust-mode keys` (allowlist glob
 `keys/*.peer.pub`) and `--trust-mode tofu` (pin file

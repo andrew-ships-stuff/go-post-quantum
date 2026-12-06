@@ -17,7 +17,7 @@ Go standard library**:
 | Primitive | Standard | Where it's used here |
 |---|---|---|
 | **ML-KEM-768/1024** (Kyber) | FIPS 203, `crypto/mlkem` | TLS hybrid key exchange; `pqchan` key establishment |
-| **ML-DSA-44/65/87** (Dilithium) | FIPS 204, `crypto/mldsa` | Response signing, gRPC request auth, `pqchan` mutual auth |
+| **ML-DSA-44/65/87** (Dilithium) | FIPS 204, `crypto/mldsa` | Response signing, gRPC request auth, `pqchan` mutual auth; optional ML-DSA-65 X.509 TLS certificates |
 | **X25519MLKEM768** | IANA group `0x11ec`, `crypto/tls` | Quantum-safe TLS, negotiated automatically (Go 1.24+) |
 | **AES-256-GCM + HKDF-SHA256** | RFC 5116 / RFC 5869 | `pqchan` record protection, channel-key derivation |
 
@@ -102,6 +102,12 @@ Three patterns ship ready-made: a quantum-safe **REST** scaffold
 (`lib/pqchan`) — plus the primitives (`lib/tlsq`, `lib/mlkemx`, `lib/pqsig`,
 `lib/hybrid`) they're built on.
 
+Go 1.27.4 can also issue and verify ML-DSA-65 X.509 certificates for TLS
+1.3. See [Certificate Signing](docs/Certificate-Signing.md) and run
+`make mldsa-tls-test` for a verified Go-to-Go handshake. The default demo
+certificate remains ECDSA for compatibility; key exchange and certificate
+signature are reported separately.
+
 A quick taste — ML-KEM key agreement and ML-DSA signing in one function:
 
 ```go
@@ -143,7 +149,7 @@ cert, _ := tlsq.LoadCert(certFile, keyFile)
 
 srv, _ := restapi.NewServer(restapi.Options{
     Addr: ":8443",
-    Cert: cert, // TLS 1.3 clients get X25519MLKEM768 automatically
+    Cert: cert, // Go TLS 1.3 peers can negotiate X25519MLKEM768
     // Identity: kp, // *pqsig.KeyPair → ML-DSA-signed /echo (optional)
 })
 log.Fatal(srv.ListenAndServe())
@@ -169,7 +175,7 @@ for the GitHub wiki:
 | [GCP Examples](docs/GCP-Examples.md) | Local Cloud Storage SDK example and transport limits |
 | [Azure Examples](docs/Azure-Examples.md) | Local Blob SDK example with Azurite |
 | [Kubernetes and Helm](docs/Kubernetes-Helm.md) | TLS Secret, chart install, and negotiated-group probe |
-| [Certificate Signing](docs/Certificate-Signing.md) | Local CA issuance, TLS X.509 identity, ML-DSA application identity |
+| [Certificate Signing](docs/Certificate-Signing.md) | Local ECDSA and ML-DSA-65 CA issuance, TLS verification, application identity |
 | [Cloudflare and workerd](docs/Cloudflare-Workerd.md) | Local Worker to Go origin probe and hosted edge caveats |
 | [Security Notes](docs/Security-Notes.md) | Caveats, trust models, secret hygiene, known limitations |
 | [Development](docs/Development.md) | Dev loop, Makefile, code generation, CI, contributing workflow |

@@ -18,7 +18,8 @@ make peer-test         # two mutually authenticated client peers
 make mysql-test        # Go -> MySQL 26.10, strict PQ KEX and certificate validation
 make mysql-inventory   # read-only PQC settings and live session report
 make mysql-sign-test   # MySQL CLI -> MySQL with ML-DSA-65 certificates
-make aws-test          # S3, KMS, Secrets Manager, DynamoDB against Floci
+make mldsa-tls-test    # Go TLS -> Go REST with verified ML-DSA-65 certificate and hybrid KEX
+make aws-test          # S3, KMS, Secrets Manager, DynamoDB, SNS -> SQS against Floci
 make gcp-test          # Cloud Storage against fake-gcs-server
 make azure-test        # Blob Storage against Azurite
 make docker-down
@@ -35,6 +36,7 @@ make azure-down
 | client/server | nginx -> REST | TLS 1.3 hybrid KEX at nginx; HTTPS upstream | `make nginx-test`; also `docker compose -f deploy/docker-compose.yml --profile nginx up -d nginx` then `go run . check localhost:10443 --insecure --require-pq` |
 | client/server | Go -> MySQL 26.10 | TLS 1.3 hybrid KEX, validated local certificate | `make mysql-test` checks both Go TLS state and MySQL session status |
 | client/server | MySQL CLI -> MySQL 26.10 | hybrid KEX plus ML-DSA-65 handshake certificate | `make mysql-sign-test` reports `mldsa65` |
+| client/server | Go CLI -> Go REST | verified ML-DSA-65 X.509 leaf plus hybrid TLS KEX | `make mldsa-tls-test` checks signature, certificate verification, and negotiated group |
 | server/server | orders -> warehouse | `pqchan` hybrid KEX, ML-DSA mutual identity, AES-GCM records | `make docker-test` prints transcript and responses |
 | client/client | peer-a <-> peer-b | same `pqchan` protocol on both peers | `make peer-test` prints handshake and acknowledgement |
 | local AWS SDK | Go -> Floci | functional AWS API emulation over **HTTP**, no PQ TLS | `make aws-test` reports `HTTP: no TLS or PQ transport` |
@@ -47,7 +49,7 @@ The Azure Compose file is `deploy/azure/docker-compose.azure.yml`. See [Azure Ex
 ## Compose services (`deploy/docker-compose.yml`)
 
 All Go services run from one image (`deploy/Dockerfile`: `golang:1.27.4`
-build stage with `CGO_ENABLED=0`, `alpine:3.23` runtime, entrypoint `gopq`;
+build stage with `CGO_ENABLED=0`, `alpine:3.24` runtime, entrypoint `gopq`;
 it also ships the `mysql-client`, `mysql-certgen`, `peers`, and `aws-demo`
 binaries). Shared volumes: `gopq-certs`, `gopq-keys` (plus MySQL data
 volumes).
@@ -68,6 +70,7 @@ volumes).
 | `mysql-certgen` | `examples/mysql/certgen` | — | `mysql` |
 | `mysql-signed` | `mysql:innovation`, config `deploy/mysql/my-pqc-sign.cnf` | `127.0.0.1:3308` | `mysql-sign` |
 | `mysql-sign-certgen` | `deploy/mysql/gen-pqc-certs.sh` (OpenSSL 3.5 ML-DSA CA + server/client certs) | — | `mysql-sign` |
+| `mldsa-certgen` / `mldsa-rest` / `mldsa-check` | Go standard-library ML-DSA CA and server cert, REST, verified TLS probe | — | `mldsa-tls` |
 
 The `rest` service has a healthcheck that runs `gopq check localhost:8443
 --insecure --require-pq` inside the container — the stack will not consider
@@ -109,8 +112,11 @@ plus server and client certificates; `my-pqc-sign.cnf` adds
 `use_pqc_sign=ON`. `make mysql-sign-test` connects with the **MySQL CLI**
 (`--force-pqc --use-pqc-sign`) and asserts the session reports
 `Tls_key_exchange_algorithm` containing `MLKEM` and `Tls_sign_algorithm`
-`mldsa65`. Go's `crypto/x509` does not yet validate ML-DSA certificates, so
-this stage necessarily uses the MySQL CLI rather than a Go client.
+`mldsa65`. Go 1.27.4 can create and verify ML-DSA X.509 certificates and
+use them with Go-to-Go TLS 1.3. The tested MySQL/OpenSSL 3.5 server rejected
+the Go client handshake with its ML-DSA leaf; Go omits ML-DSA from
+`signature_algorithms_cert` for middlebox compatibility. This MySQL stage
+uses its CLI for the verified signature exchange.
 
 `make mysql-inventory` creates a metadata-only audit account
 (`crypto_audit`) for the local container, then reports server controls, TLS
@@ -118,12 +124,23 @@ library, main listener policy, the current session's KEX/signature, and
 replication-channel count (`deploy/mysql/pqc-setup.sql`,
 `deploy/mysql/pqc-inventory.sql`).
 
+## Go ML-DSA TLS certificate
+
+`make mldsa-tls-test` uses the Go standard library to issue an ML-DSA-65 CA
+and REST server certificate into the local cert volume. It starts a Go TLS
+1.3 REST service, then runs `gopq check` with `--ca-file` and `--require-pq`.
+The target fails unless the certificate chain verifies, the leaf signature
+is ML-DSA-65, and the negotiated group is post-quantum. The result from this
+local topology was `X25519MLKEM768`, `Leaf signature: ML-DSA-65`, and
+`Cert verified: true`. The CA private key remains inside the local Docker
+demo volume; do not treat the fixture as production CA provisioning.
+
 ## Local AWS examples (Floci)
 
 `deploy/aws/docker-compose.aws.yml` runs `floci/floci:latest` on
 `127.0.0.1:4566` with the UI disabled, plus an `aws-demo` container that
 waits for Floci's health endpoint and runs `examples/aws` (S3, KMS, Secrets
-Manager, DynamoDB) with fake credentials (`test`/`test`, region `us-east-1`)
+Manager, DynamoDB, and SNS to SQS) with fake credentials (`test`/`test`, region `us-east-1`)
 and `AWS_ENDPOINT_URL=http://floci:4566`.
 
 The examples are intentionally local: `lib/aws/awsx.Config` accepts only
@@ -139,8 +156,14 @@ Standalone, outside Compose:
 
 ```sh
 AWS_ENDPOINT_URL=http://127.0.0.1:4566 go run ./examples/aws/s3
-# …and the other three directory names: kms, secretsmanager, dynamodb
+# Other directories: kms, secretsmanager, dynamodb, eventing
 ```
+
+`examples/aws/eventing` creates a temporary SQS queue and SNS topic, grants
+the topic permission to send to the queue, subscribes with raw delivery,
+publishes one message, receives and deletes it, then deletes the local
+resources. It checks the received body; this is a functional fanout example,
+not a PQ transport demonstration.
 
 ## State, TOFU pins, and resets
 

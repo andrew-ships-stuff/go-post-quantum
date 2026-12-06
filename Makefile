@@ -16,7 +16,7 @@ GOBINDIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 .DEFAULT_GOAL := help
 .DELETE_ON_ERROR:
-.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-up aws-down aws-test gcp-up gcp-down gcp-test azure-up azure-down azure-test helm-lint docker-liboqs
+.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test mldsa-tls-test aws-up aws-down aws-test gcp-up gcp-down gcp-test azure-up azure-down azure-test helm-lint docker-liboqs
 
 help:
 	@echo "go-post-quantum — available targets"
@@ -37,8 +37,9 @@ help:
 	@echo "  make mysql-test    run the MySQL PQC client demo"
 	@echo "  make mysql-inventory inspect MySQL PQC settings with a read-only account"
 	@echo "  make mysql-sign-test run MySQL CLI with ML-DSA certificates"
+	@echo "  make mldsa-tls-test verify Go TLS with an ML-DSA certificate and PQ KEX"
 	@echo "  make aws-up        start Floci"
-	@echo "  make aws-test      run local AWS examples"
+	@echo "  make aws-test      run local AWS examples, including SNS to SQS"
 	@echo "  make aws-down      stop Floci"
 	@echo "  make gcp-test      run local Cloud Storage example"
 	@echo "  make gcp-down      stop local Cloud Storage emulator"
@@ -97,7 +98,7 @@ docker-build:
 	docker compose -f deploy/docker-compose.yml build rest
 
 docker-setup: docker-build
-	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql --profile mysql-sign --profile peers config --quiet
+	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql --profile mysql-sign --profile peers --profile mldsa-tls config --quiet
 	docker compose -f deploy/aws/docker-compose.aws.yml config --quiet
 	docker compose -f deploy/gcp/docker-compose.gcp.yml config --quiet
 	docker compose -f deploy/azure/docker-compose.azure.yml config --quiet
@@ -112,7 +113,7 @@ docker-up: docker-build
 	docker compose -f deploy/docker-compose.yml up -d rest grpc warehouse
 
 docker-down:
-	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql --profile mysql-sign --profile peers down
+	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql --profile mysql-sign --profile peers --profile mldsa-tls down
 
 docker-test: docker-up
 	docker compose -f deploy/docker-compose.yml run --rm orders
@@ -146,6 +147,14 @@ mysql-sign-test:
 	printf '%s\n' "$$status"; \
 	printf '%s\n' "$$status" | grep -q 'Tls_key_exchange_algorithm.*MLKEM' && \
 	printf '%s\n' "$$status" | grep -q 'Tls_sign_algorithm.*mldsa'
+
+mldsa-tls-test: docker-build
+	docker compose -f deploy/docker-compose.yml --profile mldsa-tls up -d --force-recreate mldsa-rest
+	@status=$$(docker compose -f deploy/docker-compose.yml --profile mldsa-tls run --rm mldsa-check) || exit 1; \
+	printf '%s\n' "$$status"; \
+	printf '%s\n' "$$status" | grep -q 'Post-quantum:      true' && \
+	printf '%s\n' "$$status" | grep -q 'Leaf signature:    ML-DSA-65' && \
+	printf '%s\n' "$$status" | grep -q 'Cert verified:     true'
 
 aws-up:
 	docker compose -f deploy/aws/docker-compose.aws.yml up -d

@@ -10,8 +10,8 @@ Session quantum-safety in TLS comes from the **key exchange** (the
 X25519MLKEM768 hybrid, negotiated automatically), not from the certificate
 signature. Application-layer data that needs post-quantum *authenticity* is
 additionally signed with ML-DSA (REST `/echo`, gRPC request auth, pqchan
-handshake). Certificates remain classical because X.509 has no ML-DSA support
-in Go's `crypto/x509` yet. Symmetric record protection (AES-256-GCM,
+handshake). The default demo certificate is classical ECDSA; Go 1.27 also
+supports ML-DSA X.509 and TLS 1.3 signatures. Symmetric record protection (AES-256-GCM,
 ChaCha20-Poly1305) is believed quantum-resistant already.
 
 ## Hybrids are deliberate
@@ -22,16 +22,16 @@ ever breaks. This project uses ML-DSA for application identity where stated.
 Until a scheme is battle-tested for decades, hybrids are the conservative,
 standards-track choice.
 
-## Certificates stay classical
+## Certificate signatures and interoperability
 
-Certificates are ECDSA P-256 here (`lib/tlsq.SelfSigned` and the local CA in
-[Certificate Signing](Certificate-Signing.md)). Go's
-`crypto/x509` cannot carry ML-DSA certificates yet; session quantum-safety
-comes from the key exchange, not the cert signature. Fully PQ PKI today
-requires non-stdlib stacks (e.g. OQS OpenSSL builds with SPHINCS+/Falcon
-certificates) — out of scope for the Go stdlib path. The MySQL ML-DSA
-certificate demo ([Docker Examples](Docker-Examples.md)) works around this by
-using the MySQL CLI, which does validate ML-DSA handshake certificates.
+`lib/tlsq.SelfSigned` defaults to ECDSA P-256 for broad compatibility.
+[Certificate Signing](Certificate-Signing.md) adds Go standard-library
+ML-DSA-65 CA and server certificates. A Go-to-Go TLS 1.3 handshake with a
+verified ML-DSA chain and hybrid key exchange is tested. Go 1.27.4 omits
+ML-DSA from `signature_algorithms_cert` for middlebox compatibility; the
+tested MySQL/OpenSSL 3.5 server rejected a Go client with its ML-DSA leaf,
+so the MySQL certificate demo still uses the MySQL CLI. Do not infer that
+every TLS peer accepts an ML-DSA certificate from Go-to-Go success.
 
 ## `pqchan` is educational-grade by design
 
@@ -76,8 +76,9 @@ resumption, no ALPN, no public PKI).
   (sequence number is GCM AAD and must match the expected counter exactly);
   gRPC auth adds timestamp skew bounds (default 60 s) and a nonce replay
   cache (TTL 5 min, 8,192 entries).
-- **Server verifies identity before expensive crypto** in the pqchan
-  handshake, so untrusted peers cannot burn CPU.
+- **TOFU pins only authenticated handshakes**: pqchan verifies each ML-DSA
+  handshake signature before persisting a first-use identity. A TOFU file
+  accepts one peer and rejects replacement identities.
 
 ## Kill switches (debugging only)
 

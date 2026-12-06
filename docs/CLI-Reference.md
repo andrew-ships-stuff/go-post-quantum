@@ -146,7 +146,7 @@ ML-DSA-87    2592       4627       5              highest security; level 5
 ## `gopq check` — probe any TLS server
 
 ```
-gopq check TARGET [--insecure] [--classical] [--require-pq] [--timeout 8s] [--json]
+gopq check TARGET [--ca-file CA.pem | --insecure] [--classical] [--require-pq] [--timeout 8s] [--json]
 ```
 
 `TARGET` is a URL (`https://host[:port]`), `host`, or `host:port` (default
@@ -155,6 +155,11 @@ defaults** and reports what was negotiated; `--classical` dials a second time
 with an explicitly classical `CurvePreferences` list to demonstrate the
 fallback story; `--require-pq` exits 2 when no PQ group was negotiated
 (CI-friendly); `--json` prints the machine-readable result.
+`--ca-file` verifies the server chain against a PEM CA file in place of the
+system roots; it cannot be combined with `--insecure`. Output distinguishes
+the negotiated key exchange group, leaf certificate signature and public-key
+algorithm, and whether the certificate chain was verified. A PQ group says
+nothing by itself about the certificate signature.
 
 **Exit codes:** `0` = connected, `1` = connection error, `2` = connected but
 `--require-pq` was not satisfied.
@@ -167,8 +172,12 @@ cloudflare.com:443
   Key exchange:      X25519MLKEM768 (0x11ec, 4588) ✓
   Construction:      hybrid X25519 ECDH + ML-KEM-768 (FIPS 203)
   Post-quantum:      true
+  Cert fingerprint:  sha256:…
+  Leaf signature:    ECDSA-SHA256
+  Leaf public key:   ECDSA
+  Cert verified:     true
   Handshake:         52 ms
-  → this connection is secure against 'harvest now, decrypt later' attacks
+  → verified peer identity and PQ key exchange protect this TLS connection
 ```
 
 When the result is *not* post-quantum, the output tells you why and what to

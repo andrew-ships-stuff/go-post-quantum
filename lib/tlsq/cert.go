@@ -21,14 +21,11 @@ import (
 // SelfSigned generates a self-signed certificate for the given hostnames and
 // IP addresses, signed with ECDSA P-256.
 //
-// Note: the certificate itself is signed with a classical algorithm. That is
-// deliberate and fine: X.509 PKIX (and Go's crypto/x509) does not yet support
-// ML-DSA certificates, and the certificate is not the part Shor's algorithm
-// attacks in a TLS session — the key exchange is. What matters for quantum
-// safety of the session is the negotiated key exchange group (see X25519MLKEM768),
-// not the certificate signature algorithm. For fully post-quantum PKI today
-// you would need a non-standard stack (e.g. OQS builds of OpenSSL with
-// SPHINCS+/Falcon certificates); that is out of scope for the Go stdlib path.
+// This default demo certificate has a classical signature for interoperability.
+// Go 1.27 also supports ML-DSA X.509 certificates and TLS 1.3 signatures;
+// CreateMLDSACA and SignMLDSAServerCertificate demonstrate that option.
+// The negotiated key exchange group and certificate signature are separate
+// properties and must be reported separately.
 func SelfSigned(hostnames []string, ips []string, validity time.Duration) (tls.Certificate, error) {
 	if validity <= 0 {
 		validity = 24 * time.Hour

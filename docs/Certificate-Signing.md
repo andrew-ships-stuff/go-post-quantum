@@ -4,24 +4,26 @@ This repository has two distinct signature paths:
 
 | Purpose | Key and signature | Where verification happens |
 |---|---|---|
-| TLS server identity | ECDSA P-256 X.509 in the Go standard library | TLS client validates the CA chain and SAN |
+| TLS server identity | ECDSA P-256 or ML-DSA-65 X.509 in Go 1.27 | TLS client validates the CA chain and SAN |
 | Application or peer identity | ML-DSA-65 | `pqchan`, gRPC request auth, or REST response verifier |
 
-The TLS **key exchange group** is a third property. An ECDSA certificate can
-be used on a TLS 1.3 connection that negotiated `X25519MLKEM768`; the
-certificate itself has a classical signature. `crypto/x509` in Go 1.27.4
-does not validate ML-DSA certificates. See [Security Notes](Security-Notes.md)
-and the separate MySQL CLI demonstration in [Docker Examples](Docker-Examples.md).
+The TLS **key exchange group** is a third property. Either certificate type
+can be used on a TLS 1.3 connection that negotiated `X25519MLKEM768`.
+Go 1.27.4's `crypto/x509` can create and verify ML-DSA certificates, and
+`crypto/tls` can use them in TLS 1.3. A peer must support the ML-DSA TLS
+signature scheme; certificate support alone does not ensure interoperability.
 
 ## Issue and verify a local TLS server certificate
 
 The standard-library [certsign example](../examples/certsign/main.go) creates
-a local ECDSA CA, issues a leaf with a Kubernetes Service DNS SAN and localhost
-SAN, and verifies the leaf against the CA before writing files:
+a local ECDSA or ML-DSA-65 CA, issues a leaf with a Kubernetes Service DNS SAN
+and localhost SAN, and verifies the leaf against the CA before writing files:
 
 ```sh
 go run ./examples/certsign \
-  -dir certs/signed-demo -dns demo-gopq.gopq-demo.svc
+  -algorithm ecdsa -dir certs/ecdsa-demo -dns demo-gopq.gopq-demo.svc
+go run ./examples/certsign \
+  -algorithm mldsa65 -dir certs/mldsa-demo -dns demo-gopq.gopq-demo.svc
 ```
 
 It writes `ca.crt`, `ca.key`, `server.crt`, and `server.key` under the ignored
@@ -33,15 +35,26 @@ Use the signed certificate with the CLI:
 
 ```sh
 go run . rest serve --addr :18443 \
-  --cert-dir certs/signed-demo --strict-tls13 --no-sign
+  --cert-dir certs/mldsa-demo --strict-tls13 --no-sign
 ```
 
-`gopq check` currently uses the system CA pool or `--insecure`; it has no
-custom CA flag. For local hostname and chain verification, the Go
-`tlsq.LoadCertPool` and `tlsq.ClientConfig` functions accept `ca.crt`:
+In another terminal, verify both the CA chain and negotiated group:
+
+```sh
+go run . check localhost:18443 --ca-file certs/mldsa-demo/ca.crt --require-pq
+```
+
+The output should report `Cert verified: true`, `Leaf signature: ML-DSA-65`,
+and a PQ key exchange group such as `X25519MLKEM768`. The same check works
+with `certs/ecdsa-demo/ca.crt` when the ECDSA server is running. `--insecure`
+skips certificate verification and cannot be combined with `--ca-file`.
+Run `make mldsa-tls-test` to verify the same ML-DSA certificate and hybrid
+key exchange in a local Docker topology.
+For Go callers, `tlsq.LoadCertPool` and `tlsq.ClientConfig` also accept a
+private CA:
 
 ```go
-pool, err := tlsq.LoadCertPool("certs/signed-demo/ca.crt")
+pool, err := tlsq.LoadCertPool("certs/mldsa-demo/ca.crt")
 if err != nil { log.Fatal(err) }
 cfg := tlsq.ClientConfig("localhost", pool, false)
 conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 5*time.Second},
@@ -56,6 +69,12 @@ if !info.Group.PostQuantum { log.Fatalf("classical KEX: %s", info.Group.Name) }
 The [Kubernetes and Helm](Kubernetes-Helm.md) example uses the same leaf in a
 Secret. In real deployments, use your normal CA issuance, rotation, and trust
 distribution process, with the actual Service DNS names in the SAN.
+
+The local MySQL ML-DSA certificate topology still uses the MySQL CLI. In
+Go 1.27.4, `crypto/tls` omits ML-DSA from its
+`signature_algorithms_cert` ClientHello extension for middlebox compatibility;
+the tested MySQL/OpenSSL 3.5 server rejected this Go client's handshake even
+though Go-to-Go ML-DSA TLS passed. See [Docker Examples](Docker-Examples.md).
 
 ## Sign with ML-DSA
 

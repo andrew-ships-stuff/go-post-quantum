@@ -50,6 +50,29 @@ services:
     command: ["grpc", "call", "--addr", "grpc:9443", "--cert-dir", "certs/grpc", "--name", "Docker"]
     depends_on: [grpc]
     profiles: [test]
+  mldsa-certgen:
+    <<: *app
+    entrypoint: ["sh", "-ec", "if [ ! -f /work/certs/mldsa-rest/ca.crt ] || [ ! -f /work/certs/mldsa-rest/server.crt ] || [ ! -f /work/certs/mldsa-rest/server.key ]; then exec certsign-demo -algorithm mldsa65 -dir /work/certs/mldsa-rest -dns mldsa-rest; fi"]
+    profiles: [mldsa-tls]
+    restart: "no"
+  mldsa-rest:
+    <<: *app
+    command: ["rest", "serve", "--addr", ":18443", "--cert-dir", "certs/mldsa-rest", "--strict-tls13", "--no-sign"]
+    profiles: [mldsa-tls]
+    depends_on:
+      mldsa-certgen:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "gopq", "check", "localhost:18443", "--insecure", "--require-pq"]
+      interval: 5s
+      retries: 10
+  mldsa-check:
+    <<: *app
+    command: ["check", "mldsa-rest:18443", "--ca-file", "certs/mldsa-rest/ca.crt", "--require-pq"]
+    profiles: [mldsa-tls]
+    depends_on:
+      mldsa-rest:
+        condition: service_healthy
   nginx:
     image: nginx:stable-alpine
     profiles: [nginx]

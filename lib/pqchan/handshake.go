@@ -292,12 +292,12 @@ func (o *Options) serverHandshake(ctx context.Context, conn net.Conn) (*Conn, er
 		return nil, err
 	}
 
-	// Verify client identity *before* doing any expensive crypto.
-	if err := o.Trust.Verify(h1.identity); err != nil {
-		return nil, fmt.Errorf("pqchan: untrusted client identity: %w", err)
-	}
+	// Authenticate the claim before TOFU can persist a new peer identity.
 	if err := h1.identity.Verify(h1.body, h1.sigma, helloContext); err != nil {
 		return nil, fmt.Errorf("pqchan: client signature invalid: %w", err)
+	}
+	if err := o.Trust.Verify(h1.identity); err != nil {
+		return nil, fmt.Errorf("pqchan: untrusted client identity: %w", err)
 	}
 
 	// Hybrid key exchange: ephemeral X25519 + encapsulate to client ML-KEM.
@@ -382,13 +382,13 @@ func (o *Options) clientHandshake(ctx context.Context, conn net.Conn) (*Conn, er
 		return nil, err
 	}
 
-	// Verify server identity over hello1||hello2body.
-	if err := o.Trust.Verify(h2.identity); err != nil {
-		return nil, fmt.Errorf("pqchan: untrusted server identity: %w", err)
-	}
+	// Authenticate the transcript before TOFU can persist the server identity.
 	h1payload := h1[4:]
 	if err := h2.identity.Verify(append(append([]byte{}, h1payload...), h2.body...), h2.sigma, helloContext); err != nil {
 		return nil, fmt.Errorf("pqchan: server signature invalid: %w", err)
+	}
+	if err := o.Trust.Verify(h2.identity); err != nil {
+		return nil, fmt.Errorf("pqchan: untrusted server identity: %w", err)
 	}
 
 	// Finish the hybrid exchange: decapsulate + X25519.
