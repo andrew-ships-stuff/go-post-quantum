@@ -1,0 +1,9 @@
+.git
+bin
+certs
+keys
+references
+PLAN.md
+*.pem
+*.key
+*.crt

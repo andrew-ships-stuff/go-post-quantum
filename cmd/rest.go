@@ -148,6 +148,9 @@ var restCallCmd = &cobra.Command{
 			return fmt.Errorf("request failed: %w", err)
 		}
 		defer resp.Body.Close()
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return fmt.Errorf("REST endpoint returned %s", resp.Status)
+		}
 
 		printPQHeaders(resp)
 		var info restapi.PQInfoResponse
@@ -174,6 +177,9 @@ func callEcho(client *http.Client, message string) error {
 		return fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("REST endpoint returned %s", resp.Status)
+	}
 
 	printPQHeaders(resp)
 	var echo restapi.EchoResponse

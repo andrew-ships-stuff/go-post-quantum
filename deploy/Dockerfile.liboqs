@@ -1,0 +1,18 @@
+FROM golang:1.27.4-bookworm
+ARG LIBOQS_COMMIT=5a1a854b0dc9f2141bdc771c555ee60c37950183
+RUN apt-get update && apt-get install -y --no-install-recommends cmake ninja-build pkg-config libssl-dev git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 --branch 0.16.0 https://github.com/open-quantum-safe/liboqs.git /tmp/liboqs \
+ && test "$(git -C /tmp/liboqs rev-parse HEAD)" = "$LIBOQS_COMMIT" \
+ && cmake -S /tmp/liboqs -B /tmp/liboqs/build -G Ninja -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON \
+ && cmake --build /tmp/liboqs/build \
+ && cmake --install /tmp/liboqs/build \
+ && ldconfig
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+RUN cp /go/pkg/mod/github.com/open-quantum-safe/liboqs-go@v0.16.0/.config/liboqs-go.pc /usr/local/lib/pkgconfig/
+ENV PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
+COPY . .
+RUN go build -tags liboqs -o /usr/local/bin/oqs-server ./examples/liboqs/kemtcp/server \
+ && go build -tags liboqs -o /usr/local/bin/oqs-client ./examples/liboqs/kemtcp/client
+CMD ["oqs-server"]

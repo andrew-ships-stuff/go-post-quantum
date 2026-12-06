@@ -1,11 +1,13 @@
 package pqchan
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 )
 
 // Record types.
@@ -44,19 +46,24 @@ func writeRecord(w io.Writer, aead keyAEAD, seq uint64, recType byte, plaintext 
 	if len(plaintext) > maxPlaintext {
 		return fmt.Errorf("pqchan: message of %d bytes exceeds limit %d", len(plaintext), maxPlaintext)
 	}
+	if len(plaintext) > math.MaxUint16-maxRecordOverhead {
+		return fmt.Errorf("pqchan: message of %d bytes exceeds 16-bit record capacity", len(plaintext))
+	}
 	var nonce [12]byte
 	binary.BigEndian.PutUint64(nonce[4:], seq)
 
 	var header [11]byte
 	header[0] = recType
 	binary.BigEndian.PutUint64(header[1:9], seq)
+	// #nosec G115 -- the capacity check above bounds this value by MaxUint16.
 	binary.BigEndian.PutUint16(header[9:11], uint16(len(plaintext)+maxRecordOverhead))
 
+	// #nosec G407 -- nonce is direction-keyed and sequence-derived, never reused.
 	ct := aead.Seal(nil, nonce[:], plaintext, header[:9])
 	buf := make([]byte, 0, len(header)+len(ct))
 	buf = append(buf, header[:]...)
 	buf = append(buf, ct...)
-	_, err := w.Write(buf)
+	_, err := io.Copy(w, bytes.NewReader(buf))
 	return err
 }
 

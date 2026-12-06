@@ -197,6 +197,25 @@ func LoadIdentity(path string) (*pqsig.KeyPair, error) {
 	return kp, nil
 }
 
+// LoadOrCreateIdentity persists a demo identity so TOFU pins remain valid
+// across process restarts. Concurrent first creation needs external locking.
+func LoadOrCreateIdentity(dir, base string) (*pqsig.KeyPair, error) {
+	path := filepath.Join(dir, base+".key")
+	if _, err := os.Stat(path); err == nil {
+		return LoadIdentity(path)
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	kp, err := pqsig.Generate(pqsig.DefaultSet())
+	if err != nil {
+		return nil, err
+	}
+	if _, _, err := SaveKeyPair(dir, base, kp, false); err != nil {
+		return nil, err
+	}
+	return LoadIdentity(path)
+}
+
 // SaveKeyPair writes a key pair's public and private PEM files into dir with
 // the given base name (e.g. "warehouse" → warehouse.key / warehouse.pub).
 // It is a no-op if the private key file already exists unless force is set.

@@ -1,0 +1,142 @@
+name: gopq
+x-app: &app
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  image: gopq:local
+  volumes:
+    - gopq-certs:/work/certs
+    - gopq-keys:/work/keys
+services:
+  rest:
+    <<: *app
+    command: ["rest", "serve", "--addr", ":8443", "--cert-dir", "certs/rest", "--strict-tls13"]
+    ports: ["127.0.0.1:8443:8443"]
+    healthcheck:
+      test: ["CMD", "gopq", "check", "localhost:8443", "--insecure", "--require-pq"]
+      interval: 10s
+      retries: 10
+  grpc:
+    <<: *app
+    command: ["grpc", "serve", "--addr", ":9443", "--cert-dir", "certs/grpc"]
+    ports: ["127.0.0.1:9443:9443"]
+  warehouse:
+    <<: *app
+    command: ["s2s", "serve", "--addr", ":7443", "--name", "warehouse", "--trust-mode", "tofu"]
+    ports: ["127.0.0.1:7443:7443"]
+  orders:
+    <<: *app
+    command: ["s2s", "call", "--addr", "warehouse:7443", "--name", "orders", "--trust-mode", "tofu", "--message", "order"]
+    depends_on: [warehouse]
+    profiles: [test]
+    restart: "no"
+  peer-a:
+    <<: *app
+    entrypoint: ["peers", "-name", "peer-a", "-listen", ":7543"]
+    profiles: [peers]
+  peer-b:
+    <<: *app
+    entrypoint: ["peers", "-name", "peer-b", "-dial", "peer-a:7543"]
+    depends_on: [peer-a]
+    profiles: [peers]
+    restart: "no"
+  rest-check:
+    <<: *app
+    command: ["check", "rest:8443", "--insecure", "--require-pq"]
+    depends_on: [rest]
+    profiles: [test]
+  grpc-check:
+    <<: *app
+    command: ["grpc", "call", "--addr", "grpc:9443", "--cert-dir", "certs/grpc", "--name", "Docker"]
+    depends_on: [grpc]
+    profiles: [test]
+  nginx:
+    image: nginx:stable-alpine
+    profiles: [nginx]
+    ports: ["127.0.0.1:10443:8443"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - gopq-certs:/certs:ro
+    depends_on:
+      rest:
+        condition: service_healthy
+  nginx-check:
+    <<: *app
+    profiles: [nginx]
+    command: ["check", "nginx:8443", "--insecure", "--require-pq"]
+    depends_on: [nginx]
+  nginx-http-check:
+    <<: *app
+    profiles: [nginx]
+    entrypoint: ["sh", "-ec", "gopq rest call --url https://nginx:8443/pqinfo --insecure >/dev/null"]
+    depends_on: [nginx]
+  mysql-certgen:
+    <<: *app
+    entrypoint: ["mysql-certgen"]
+    profiles: [mysql]
+    restart: "no"
+  mysql:
+    image: mysql:innovation
+    profiles: [mysql]
+    environment:
+      MYSQL_ROOT_PASSWORD: local-demo-only
+      MYSQL_DATABASE: gopq
+      MYSQL_USER: gopq
+      MYSQL_PASSWORD: local-demo-only
+    ports: ["127.0.0.1:3307:3306"]
+    volumes:
+      - ./mysql/my.cnf:/etc/mysql/conf.d/pqc.cnf:ro
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - gopq-certs:/certs:ro
+      - mysql-data:/var/lib/mysql
+    depends_on:
+      mysql-certgen:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      retries: 18
+  mysql-client:
+    <<: *app
+    entrypoint: ["mysql-client"]
+    environment:
+      MYSQL_DSN: gopq:local-demo-only@tcp(mysql:3306)/gopq
+      MYSQL_CA_FILE: /work/certs/mysql/server.crt
+    profiles: [mysql]
+    depends_on:
+      mysql:
+        condition: service_healthy
+  mysql-sign-certgen:
+    image: mysql:innovation
+    profiles: [mysql-sign]
+    entrypoint: ["sh", "/gen.sh", "/certs/mysql-sign"]
+    volumes:
+      - ./mysql/gen-pqc-certs.sh:/gen.sh:ro
+      - gopq-certs:/certs
+    restart: "no"
+  mysql-signed:
+    image: mysql:innovation
+    profiles: [mysql-sign]
+    environment:
+      MYSQL_ROOT_PASSWORD: local-demo-only
+      MYSQL_DATABASE: gopq
+      MYSQL_USER: gopq
+      MYSQL_PASSWORD: local-demo-only
+    ports: ["127.0.0.1:3308:3306"]
+    volumes:
+      - ./mysql/my-pqc-sign.cnf:/etc/mysql/conf.d/pqc-sign.cnf:ro
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - gopq-certs:/certs:ro
+      - mysql-signed-data:/var/lib/mysql
+    depends_on:
+      mysql-sign-certgen:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      retries: 18
+volumes:
+  gopq-certs:
+  gopq-keys:
+  mysql-data:
+  mysql-signed-data:

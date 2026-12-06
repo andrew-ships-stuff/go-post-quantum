@@ -64,17 +64,19 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/pqsig"
 )
 
-// DefaultMaxMessageSize is the default upper bound on a single Send/Recv
-// plaintext payload (64 KiB).
-const DefaultMaxMessageSize = 64 * 1024
+// DefaultMaxMessageSize is the largest plaintext that fits the record's
+// 16-bit ciphertext length after the 16-byte AES-GCM tag.
+const DefaultMaxMessageSize = math.MaxUint16 - maxRecordOverhead
 
 // DefaultHandshakeTimeout bounds how long a handshake may take.
 const DefaultHandshakeTimeout = 10 * time.Second
@@ -88,7 +90,7 @@ type Options struct {
 	// Trust decides which peer identities are accepted. Required.
 	Trust *TrustSet
 
-	// MaxMessageSize bounds plaintext record size (default 64 KiB).
+	// MaxMessageSize bounds plaintext record size (default 65,519 bytes).
 	MaxMessageSize int
 
 	// HandshakeTimeout bounds the handshake (default 10s).
@@ -158,7 +160,7 @@ type Conn struct {
 	remote   pqsig.PublicKey
 	maxMsg   int
 	logger   *log.Logger
-	closed   bool
+	closed   atomic.Bool
 	closeErr error
 }
 
@@ -196,8 +198,11 @@ func (c *Conn) Send(msg any) error {
 	}
 	c.sendMu.Lock()
 	defer c.sendMu.Unlock()
-	if c.closed {
+	if c.closed.Load() {
 		return errors.New("pqchan: connection closed")
+	}
+	if c.sendSeq == math.MaxUint64 {
+		return errors.New("pqchan: record sequence exhausted")
 	}
 	if err := writeRecord(c.nc, c.sendAEAD, c.sendSeq, recAppData, data, c.maxMsg); err != nil {
 		return err
@@ -211,10 +216,13 @@ func (c *Conn) Send(msg any) error {
 func (c *Conn) Recv(msg any) error {
 	c.recvMu.Lock()
 	defer c.recvMu.Unlock()
-	if c.closed {
+	if c.closed.Load() {
 		return errors.New("pqchan: connection closed")
 	}
 	for {
+		if c.recvSeq == math.MaxUint64 {
+			return errors.New("pqchan: record sequence exhausted")
+		}
 		recType, plaintext, err := readRecord(c.br, c.recvAEAD, c.recvSeq, c.maxMsg)
 		if err != nil {
 			return err
@@ -239,11 +247,13 @@ func (c *Conn) Recv(msg any) error {
 func (c *Conn) Close() error {
 	c.sendMu.Lock()
 	defer c.sendMu.Unlock()
-	if c.closed {
+	if c.closed.Load() {
 		return nil
 	}
-	c.closed = true
-	_ = writeRecord(c.nc, c.sendAEAD, c.sendSeq, recClose, nil, 16)
+	c.closed.Store(true)
+	if c.sendSeq != math.MaxUint64 {
+		_ = writeRecord(c.nc, c.sendAEAD, c.sendSeq, recClose, nil, 16)
+	}
 	err := c.nc.Close()
 	if err != nil {
 		c.closeErr = err

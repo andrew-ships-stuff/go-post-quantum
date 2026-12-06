@@ -268,6 +268,7 @@ func (c *replayCache) seen(key string) bool {
 func authPayload(timestampNs int64, nonce []byte, method string) []byte {
 	payload := make([]byte, 0, 8+len(nonce)+len(method))
 	var ts [8]byte
+	// #nosec G115 -- the protocol preserves the signed int64 bit pattern on wire.
 	binary.BigEndian.PutUint64(ts[:], uint64(timestampNs))
 	payload = append(payload, ts[:]...)
 	payload = append(payload, nonce...)

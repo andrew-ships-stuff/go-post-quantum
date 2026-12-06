@@ -16,16 +16,30 @@ GOBINDIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 .DEFAULT_GOAL := help
 .DELETE_ON_ERROR:
-.PHONY: help build lint test install clean
+.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-up aws-down aws-test docker-liboqs
 
 help:
 	@echo "go-post-quantum — available targets"
 	@echo "  make build     build the '$(BIN_NAME)' CLI into ./bin/"
 	@echo "  make lint      run 'go vet' and a gofmt formatting check"
 	@echo "  make test      run the full test suite"
+	@echo "  make security  run govulncheck and high-severity gosec"
 	@echo "  make install   install '$(BIN_NAME)' into '$(GOBINDIR)'"
 	@echo "                 (prints a PATH tip for your shell rc if it isn't on PATH)"
 	@echo "  make clean     remove local build artifacts (bin/)"
+	@echo "  make docker-setup  pull and verify local PQ Docker images"
+	@echo "  make docker-up     start REST, gRPC, and pqchan examples"
+	@echo "  make docker-test   run local topology smoke tests"
+	@echo "  make nginx-test    verify PQ TLS and REST proxying through nginx"
+	@echo "  make peer-test     run two peer clients over pqchan"
+	@echo "  make docker-liboqs build optional liboqs image"
+	@echo "  make docker-down   stop local containers"
+	@echo "  make mysql-test    run the MySQL PQC client demo"
+	@echo "  make mysql-inventory inspect MySQL PQC settings with a read-only account"
+	@echo "  make mysql-sign-test run MySQL CLI with ML-DSA certificates"
+	@echo "  make aws-up        start Floci"
+	@echo "  make aws-test      run local AWS examples"
+	@echo "  make aws-down      stop Floci"
 
 build:
 	go build -o $(BIN) .
@@ -47,9 +61,13 @@ lint:
 test:
 	go test ./...
 
+security:
+	go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+	go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet -severity high -confidence medium -exclude-generated ./...
+
 install:
 	@mkdir -p "$(GOBINDIR)"
-	go build -o "$(GOBINDIR)/$(BIN_NAME) ."
+	go build -o "$(GOBINDIR)/$(BIN_NAME)" .
 	@echo "installed '$(BIN_NAME)' -> $(GOBINDIR)/$(BIN_NAME)"
 	@bin_dir='$(GOBINDIR)'; \
 	case ":$${PATH:-}:" in *":$$bin_dir:"*) \
@@ -69,3 +87,63 @@ install:
 clean:
 	rm -rf bin
 	@echo "removed local build artifacts"
+
+docker-build:
+	docker compose -f deploy/docker-compose.yml build rest
+
+docker-setup: docker-build
+	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql --profile mysql-sign --profile peers config --quiet
+	docker compose -f deploy/aws/docker-compose.aws.yml config --quiet
+	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql pull nginx mysql
+	docker run --rm nginx:stable-alpine sh -c 'nginx -V 2>&1 | grep -E "OpenSSL 3\\.(5|[6-9]|[1-9][0-9])\\."'
+	docker run --rm mysql:innovation sh -ec 'mysqld --version; openssl version | grep -E "OpenSSL 3\\.(5|[6-9]|[1-9][0-9])\\."; mysql --help | grep -q -- "--force-pqc"'
+	docker compose -f deploy/aws/docker-compose.aws.yml pull
+
+docker-up: docker-build
+	docker compose -f deploy/docker-compose.yml up -d rest grpc warehouse
+
+docker-down:
+	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql --profile mysql-sign --profile peers down
+
+docker-test: docker-up
+	docker compose -f deploy/docker-compose.yml run --rm orders
+	docker compose -f deploy/docker-compose.yml run --rm rest-check
+	docker compose -f deploy/docker-compose.yml run --rm grpc-check
+
+nginx-test: docker-build
+	docker compose -f deploy/docker-compose.yml --profile nginx up -d nginx
+	docker compose -f deploy/docker-compose.yml --profile nginx run --rm nginx-check
+	docker compose -f deploy/docker-compose.yml --profile nginx run --rm nginx-http-check
+
+peer-test: docker-build
+	docker compose -f deploy/docker-compose.yml --profile peers up -d --force-recreate peer-a
+	docker compose -f deploy/docker-compose.yml --profile peers run --rm peer-b
+
+docker-liboqs:
+	docker build -f deploy/Dockerfile.liboqs -t gopq-liboqs:local .
+
+mysql-test: docker-build
+	docker compose -f deploy/docker-compose.yml --profile mysql up -d mysql
+	docker compose -f deploy/docker-compose.yml --profile mysql run --rm mysql-client
+
+mysql-inventory:
+	docker compose -f deploy/docker-compose.yml --profile mysql up -d --wait mysql
+	docker compose -f deploy/docker-compose.yml --profile mysql exec -T -e MYSQL_PWD=local-demo-only mysql mysql -h 127.0.0.1 -u root < deploy/mysql/pqc-setup.sql
+	docker compose -f deploy/docker-compose.yml --profile mysql exec -T -e MYSQL_PWD=local-demo-only mysql mysql --force-pqc --ssl-mode=VERIFY_IDENTITY --ssl-ca=/certs/mysql/server.crt -h 127.0.0.1 -u crypto_audit < deploy/mysql/pqc-inventory.sql
+
+mysql-sign-test:
+	docker compose -f deploy/docker-compose.yml --profile mysql-sign up -d --wait mysql-signed
+	@status=$$(docker compose -f deploy/docker-compose.yml --profile mysql-sign exec -T -e MYSQL_PWD=local-demo-only mysql-signed mysql --force-pqc --use-pqc-sign --ssl-mode=VERIFY_IDENTITY --ssl-ca=/certs/mysql-sign/ca.crt -h 127.0.0.1 -u gopq -e "SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_version','Tls_key_exchange_algorithm','Tls_sign_algorithm')") || exit 1; \
+	printf '%s\n' "$$status"; \
+	printf '%s\n' "$$status" | grep -q 'Tls_key_exchange_algorithm.*MLKEM' && \
+	printf '%s\n' "$$status" | grep -q 'Tls_sign_algorithm.*mldsa'
+
+aws-up:
+	docker compose -f deploy/aws/docker-compose.aws.yml up -d
+
+aws-down:
+	docker compose -f deploy/aws/docker-compose.aws.yml down
+
+aws-test: aws-up
+	docker compose -f deploy/aws/docker-compose.aws.yml build aws-demo
+	docker compose -f deploy/aws/docker-compose.aws.yml run --rm aws-demo

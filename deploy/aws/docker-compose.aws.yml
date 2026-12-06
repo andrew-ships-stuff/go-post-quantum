@@ -1,0 +1,20 @@
+name: gopq-aws
+services:
+  floci:
+    image: floci/floci:latest
+    environment:
+      FLOCI_SERVICES_UI_ENABLED: "false"
+    ports: ["127.0.0.1:4566:4566"]
+  aws-demo:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    image: gopq:local
+    entrypoint: ["sh", "-c", "until wget -q -O /dev/null http://floci:4566/_localstack/health; do sleep 1; done; exec aws-demo"]
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://floci:4566
+    depends_on: [floci]
+    profiles: [test]

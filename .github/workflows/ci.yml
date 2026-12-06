@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: make lint
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - run: go mod tidy -diff
+      - run: go build ./...
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test ./... -count=1
+      - if: runner.os == 'Linux'
+        run: go test -race ./lib/... -count=1
+
+  docker:
+    name: Docker integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build and verify local Docker images
+        run: make docker-setup
+      - name: REST, gRPC, and service-to-service
+        run: make docker-test
+      - name: nginx TLS and REST proxy
+        run: make nginx-test
+      - name: Client peers
+        run: make peer-test
+      - name: MySQL hybrid TLS and inventory
+        run: make mysql-test mysql-inventory
+      - name: MySQL ML-DSA certificates
+        run: make mysql-sign-test
+      - name: Local AWS SDK examples
+        run: make aws-test
+      - name: Stop local services
+        if: always()
+        run: make docker-down aws-down
+
+  liboqs:
+    name: liboqs Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: make docker-liboqs

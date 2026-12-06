@@ -113,6 +113,7 @@ func encodeMessage(payload []byte) []byte {
 		panic("pqchan: handshake message too large")
 	}
 	out := make([]byte, 4+len(payload))
+	// #nosec G115 -- maxHandshakeBytes is 32 KiB, below MaxUint32.
 	binary.BigEndian.PutUint32(out[:4], uint32(len(payload)))
 	copy(out[4:], payload)
 	return out

@@ -4,6 +4,9 @@
 
 # go-post-quantum
 
+[![CI](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/ci.yml)
+[![Security](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/security.yml/badge.svg)](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/security.yml)
+
 **The one-stop toolkit for preparing Go services for the post-quantum era.**
 
 A `gopq` cobra CLI, an importable `lib/` package suite, and three runnable service patterns —
@@ -30,8 +33,11 @@ No cgo. No third-party crypto. One static binary.
 - [CLI catalog (`gopq`)](#cli-catalog-gopq)
 - [Building your own services](#building-your-own-services)
 - [Library guide (`lib/`)](#library-guide-lib)
+- [Local Docker examples](#local-docker-examples)
+- [Optional liboqs path](#optional-liboqs-path)
 - [Security notes & caveats](#security-notes--caveats)
 - [Repository layout & development](#repository-layout--development)
+- [Contributing and security](#contributing-and-security)
 - [References](#references)
 
 ---
@@ -73,7 +79,7 @@ component is later broken. That is exactly what TLS 1.3's `X25519MLKEM768` group
 | Tool | Version | Notes |
 |---|---|---|
 | Go | **1.27.4+** | `go.mod` pins `go 1.27.4`; `GOTOOLCHAIN=auto` fetches newer/older toolchains automatically |
-| git | 2.30+ | any modern git works; used for clones and (optionally) commits |
+| git | recent | used only to clone and contribute; the build has no Git version requirement |
 | Docker | any recent | optional — only for container packaging |
 | protoc + plugins | optional | only to regenerate `gen/greeter/v1` from `proto/` |
 
@@ -474,19 +480,119 @@ Import any package directly:
 | **`lib/pqchan`** | The service-to-service PQ channel: mutual ML-DSA auth, hybrid ML-KEM+X25519 handshake, HKDF key schedule, AES-GCM records with sequence binding, explicit/TOFU trust, `Conn.Send/Recv` JSON messaging |
 | **`lib/restapi`** | Ready REST scaffold: PQ headers + logging, `/pqinfo`, ML-DSA-signed `/echo`, `/.well-known/pq-policy`, signature verification helper |
 | **`lib/grpcpq`** | gRPC building blocks: PQ TLS creds, per-RPC PQ-info interceptors, ML-DSA request-auth interceptors (server+client), replay/skew protection, reference `Greeter` service |
+| **`lib/aws/awsx`** | Local-only AWS SDK v2 config with fake credentials, endpoint guard, and TLS transport reporting |
+| **`lib/aws/{s3,kms,secretsmanager,dynamodb}`** | Small service wrappers used by the standalone Floci examples |
+| **`lib/oqsx`** | Optional cgo/liboqs KEM helpers under the `liboqs` build tag |
 
 Quick taste:
 
 ```go
-// Post-quantum key encapsulation in three lines:
-kp, _ := mlkemx.Generate(mlkemx.Set768)
-shared, ct := kp.Public().Encapsulate()
-mine, _ := kp.Decapsulate(ct)          // == shared
+package main
 
-// Post-quantum signatures with context binding:
-sig, _ := kp2.Sign(msg, "my-protocol/v1")
-err := kp2.Public().Verify(msg, sig, "my-protocol/v1")
+import (
+    "bytes"
+    "errors"
+    "log"
+
+    "github.com/andrew-ships-stuff/go-post-quantum/lib/mlkemx"
+    "github.com/andrew-ships-stuff/go-post-quantum/lib/pqsig"
+)
+
+func main() {
+    if err := demo(); err != nil { log.Fatal(err) }
+}
+
+func demo() error {
+    kemKey, err := mlkemx.Generate(mlkemx.Set768)
+    if err != nil { return err }
+    shared, ciphertext := kemKey.Public().Encapsulate()
+    recovered, err := kemKey.Decapsulate(ciphertext)
+    if err != nil { return err }
+    if !bytes.Equal(shared, recovered) { return errors.New("KEM mismatch") }
+
+    signingKey, err := pqsig.Generate(pqsig.DefaultSet())
+    if err != nil { return err }
+    message := []byte("hello")
+    signature, err := signingKey.Sign(message, "my-protocol/v1")
+    if err != nil { return err }
+    return signingKey.Public().Verify(message, signature, "my-protocol/v1")
+}
 ```
+
+---
+
+## Local Docker examples
+
+The Compose examples bind exposed ports to `127.0.0.1` and use Docker volumes for
+certificates, keys, and MySQL data. They require no cloud account or real AWS credentials.
+`make docker-setup` builds the Go image, pulls nginx/MySQL/Floci, and checks the
+nginx/MySQL OpenSSL versions in their containers. It is the recommended first command:
+
+```sh
+make docker-setup
+make docker-test       # REST, gRPC, orders -> warehouse
+make nginx-test        # hybrid TLS at nginx and verified HTTPS upstream
+make peer-test         # two mutually authenticated client peers
+make mysql-test        # Go -> MySQL 26.10, strict PQ KEX and certificate validation
+make mysql-inventory   # read-only PQC settings and live session report
+make mysql-sign-test   # MySQL CLI -> MySQL with ML-DSA-65 certificates
+make aws-test          # S3, KMS, Secrets Manager, DynamoDB against Floci
+make docker-down
+make aws-down
+```
+
+| Topology | Local service | Mechanism | Verification |
+|---|---|---|---|
+| client/server | Go REST and gRPC | TLS 1.3 hybrid KEX | `make docker-test` prints `X25519MLKEM768` |
+| client/server | nginx -> REST | TLS 1.3 hybrid KEX at nginx; HTTPS upstream | `docker compose -f deploy/docker-compose.yml --profile nginx up -d nginx`; `go run . check localhost:10443 --insecure --require-pq` |
+| client/server | Go -> MySQL 26.10 | TLS 1.3 hybrid KEX, validated local certificate | `make mysql-test` checks both Go TLS state and MySQL session status |
+| client/server | MySQL CLI -> MySQL 26.10 | hybrid KEX plus ML-DSA-65 handshake certificate | `make mysql-sign-test` reports `mldsa65` |
+| server/server | orders -> warehouse | `pqchan` hybrid KEX, ML-DSA mutual identity, AES-GCM records | `make docker-test` prints transcript and responses |
+| client/client | peer-a <-> peer-b | same `pqchan` protocol on both peers | `make peer-test` prints handshake and acknowledgement |
+| local AWS SDK | Go -> Floci | functional AWS API emulation over **HTTP**, no PQ TLS | `make aws-test` reports `HTTP: no TLS or PQ transport` |
+
+`nginx:stable-alpine` was checked with `nginx -V` and reports OpenSSL 3.5.9.
+Its configuration leaves the TLS group list at the OpenSSL default; `gopq check`
+confirmed `X25519MLKEM768` at the proxy. The REST upstream uses HTTPS and
+nginx verifies its pinned local certificate. The client should trust the nginx
+certificate rather than use `--insecure` outside this local demo.
+
+`mysql:innovation` was checked as MySQL 26.10.0 with OpenSSL 3.5.9. Its
+`force_pqc=ON` configuration requires PQ key exchange. The Go client loads a
+locally generated certificate, verifies the `mysql` DNS name, and fails if its
+TLS state or MySQL's fresh-session status lacks an ML-KEM group. The separate
+signed-server stage uses OpenSSL 3.5 to generate an ML-DSA CA, server and client
+certificates and uses the MySQL CLI with `--force-pqc --use-pqc-sign`. Go's
+`crypto/x509` does not yet validate ML-DSA certificates, so that stage uses the
+MySQL CLI. The two MySQL demos use different ports (`3307` and `3308`).
+`make mysql-inventory` creates a metadata-only audit account for the local
+container, then reports server controls, TLS library, main listener policy,
+the current session's KEX/signature, and replication-channel count.
+
+The AWS examples are intentionally local. `lib/aws/awsx.Config` accepts only
+loopback and the Compose emulator hostnames and injects fake credentials.
+`lib/aws/{s3,kms,secretsmanager,dynamodb}` wrap AWS SDK v2 operations; their
+standalone `examples/aws/<service>` programs can be run with
+`AWS_ENDPOINT_URL=http://127.0.0.1:4566 go run ./examples/aws/s3` (and the
+other three directory names). Floci's HTTP endpoint cannot demonstrate PQ TLS.
+KMS envelope encryption uses AES-GCM locally, and Secrets Manager stores an
+ML-DSA key, but those features do not change the transport posture.
+
+The first run creates TOFU pins in a Docker volume. Resetting just one peer's
+identity while keeping the other's pin will correctly reject the connection.
+For a clean demo reset, use `docker compose -f deploy/docker-compose.yml down -v`
+which deletes local demo certificates, keys, and databases.
+
+---
+
+## Optional liboqs path
+
+The default module build uses Go's standard library. `lib/oqsx` and the
+`examples/liboqs/kemtcp` binaries are behind the `liboqs` build tag and need
+the C liboqs library. `make docker-liboqs` builds a container with liboqs 0.16.0
+and liboqs-go 0.16.0. The TCP KEM example is intentionally **unauthenticated**;
+it demonstrates encapsulation and decapsulation, not a secure channel. Use
+`pqchan` or TLS for authenticated application traffic.
 
 ---
 
@@ -494,7 +600,7 @@ err := kp2.Public().Verify(msg, sig, "my-protocol/v1")
 
 - **Hybrids are deliberate.** Pure post-quantum key exchange is standardized but young;
   the hybrid keeps classical security if ML-KEM ever breaks, and post-quantum security if
-  X25519 ever breaks. Same reasoning for signatures where both are used together.
+  X25519 ever breaks. This project uses ML-DSA for application identity where stated.
 - **Certificates stay classical** (ECDSA P-256 here). Go's `crypto/x509` cannot carry
   ML-DSA certificates yet; session quantum-safety comes from the key exchange, not the
   cert signature. Fully PQ PKI today requires non-stdlib stacks (e.g. OQS OpenSSL builds).
@@ -515,6 +621,8 @@ err := kp2.Public().Verify(msg, sig, "my-protocol/v1")
 
 ```
 cmd/            cobra CLI (thin layer over lib/)
+examples/       standalone Go, MySQL, AWS, peer, and liboqs programs
+deploy/         Dockerfiles, Compose files, nginx and MySQL configuration
 lib/            the importable product (see Library guide)
 gen/            protoc-generated gRPC stubs (committed)
 proto/          .proto sources (proto/greeter/v1/greeter.proto)
@@ -534,12 +642,28 @@ gitignored by design.
 
 ---
 
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands, and pull request
+guidance, and [AGENTS.md](AGENTS.md) for coding-agent instructions. Changes to
+`master` go through pull requests with required CI checks. The CI workflow tests
+Go on Linux, macOS, and Windows and runs the local Docker topologies. The
+security workflow runs CodeQL, govulncheck, gosec, and PR dependency review;
+Dependabot tracks Go modules, Actions, and Docker base images.
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+---
+
 ## References
 
 - Gil Adda, *[Post Quantum Cryptography Web Server in Go 1.23](https://medium.com/cyberark-blog/post-quantum-cryptography-web-server-in-go-1-23-6b95a97b7b5d)* — CyberArk Engineering; and the companion repo [hub-adda/golang-pqc-examples](https://github.com/hub-adda/golang-pqc-examples)
 - NIST **FIPS 203** (ML-KEM) and **FIPS 204** (ML-DSA)
 - Cloudflare Research, *[Post-Quantum Cryptography for All](https://blog.cloudflare.com/post-quantum-encryption-for-all/)*
-- [open-quantum-safe/liboqs-go](https://github.com/open-quantum-safe/liboqs-go) — Go bindings to liboqs for algorithms beyond NIST (Falcon, SPHINCS+, Frodo, SIKE); optional integration path tracked in the maintainer docs
+- [open-quantum-safe/liboqs-go](https://github.com/open-quantum-safe/liboqs-go) — Go bindings to liboqs for algorithms beyond NIST (Falcon, SPHINCS+, Frodo, SIKE); optional tagged integration built by `make docker-liboqs`
+- [Floci](https://github.com/floci-io/floci) — local AWS API emulator used by the SDK examples
+- [MySQL post-quantum cryptography release notes](https://dev.mysql.com/doc/relnotes/mysql/26.10/en/news-26-7-0.html) — TLS KEX and signature controls
+- [NGINX post-quantum cryptography guide](https://blog.nginx.org/blog/pqc-nginx) — OpenSSL 3.5 group defaults
 - IANA TLS Parameters registry (group IDs `0x11eb`–`0x11ee`, historical `0x6399`)
 - Go proposal & docs: `crypto/tls` hybrid key exchange (`GODEBUG=tlsmlkem`), `crypto/mlkem`, `crypto/mldsa`
 

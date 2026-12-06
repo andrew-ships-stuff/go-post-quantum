@@ -115,3 +115,19 @@ func TestFrameSizeLimit(t *testing.T) {
 		t.Fatal("truncated record accepted, want failure")
 	}
 }
+
+func TestFrameWireLengthBoundary(t *testing.T) {
+	a := testAEAD(t)
+	var buf bytes.Buffer
+	maximum := make([]byte, DefaultMaxMessageSize)
+	if err := writeRecord(&buf, a, 0, recAppData, maximum, DefaultMaxMessageSize+1); err != nil {
+		t.Fatalf("maximum frame rejected: %v", err)
+	}
+	_, got, err := readRecord(&buf, a, 0, DefaultMaxMessageSize)
+	if err != nil || len(got) != len(maximum) {
+		t.Fatalf("maximum frame did not round trip: len=%d err=%v", len(got), err)
+	}
+	if err := writeRecord(&buf, a, 1, recAppData, make([]byte, DefaultMaxMessageSize+1), DefaultMaxMessageSize+1); err == nil {
+		t.Fatal("16-bit ciphertext length overflow accepted")
+	}
+}

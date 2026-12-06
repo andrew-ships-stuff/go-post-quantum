@@ -1,0 +1,7 @@
+[mysqld]
+tls_version=TLSv1.3
+force_pqc=ON
+use_pqc_sign=ON
+ssl_ca=/certs/mysql-sign/ca.crt
+ssl_cert=/certs/mysql-sign/server.crt
+ssl_key=/certs/mysql-sign/server.key

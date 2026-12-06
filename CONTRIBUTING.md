@@ -1,0 +1,73 @@
+# Contributing
+
+Thanks for helping make post-quantum Go examples easier to inspect and reuse.
+Bug reports, documentation fixes, tests, and small focused pull requests are welcome.
+Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Before you start
+
+- Check existing issues and pull requests before opening a duplicate.
+- For a new feature or protocol change, open an issue describing the behavior,
+  threat model, and the verification you plan to add.
+- Report suspected vulnerabilities privately through [GitHub's vulnerability
+  reporting form](https://github.com/andrew-ships-stuff/go-post-quantum/security/advisories/new).
+  See [SECURITY.md](SECURITY.md); do not disclose a working exploit in an issue.
+- Contributions are accepted under this repository's [MIT license](LICENSE).
+
+## Set up
+
+Use Go 1.27.4 or newer, a recent Git, and Docker with Compose for container tests.
+The examples use fake AWS credentials and a local Floci emulator. They must not
+contact a real AWS account.
+
+```sh
+git clone https://github.com/andrew-ships-stuff/go-post-quantum.git
+cd go-post-quantum
+go mod download
+make lint test
+make docker-setup
+```
+
+`make docker-setup` pulls container images and checks that the moving nginx and
+MySQL tags still contain a PQ-capable OpenSSL build. Docker tests bind host ports
+to loopback and store demo keys and databases in named volumes.
+
+## Make a change
+
+1. Create a branch from the latest `master`. Never commit or push directly to
+   `master`; open a pull request targeting it.
+2. Keep the importable implementation in `lib/` and the CLI and examples as
+   small consumers of that library. Add tests for changed security behavior,
+   protocol framing, trust decisions, and regression cases.
+3. Keep `tls.Config.CurvePreferences` unset unless a test deliberately proves
+   classical fallback. Validate the negotiated TLS group or MySQL session
+   status before claiming a connection is post-quantum.
+4. Do not add private keys, generated certificates, real credentials, or
+   account-specific endpoints. The optional liboqs path stays behind the
+   `liboqs` build tag so the default build remains free of cgo.
+5. Update the README and examples when a public API or workflow changes.
+   Document cryptographic limits precisely; a post-quantum key exchange does
+   not imply a post-quantum certificate signature.
+
+Run the relevant checks before requesting review:
+
+```sh
+make lint test
+make security
+make docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-test
+make docker-liboqs  # when touching the optional liboqs path or Dockerfile
+make docker-down aws-down
+```
+
+`make security` runs govulncheck (called-code SCA) and gosec (SAST). GitHub CI
+also runs CodeQL and PR dependency review. If a scanner finding is an intentional
+protocol construction, explain it next to the code with a narrowly scoped
+suppression and a regression test. Do not disable a scanner for the repository.
+
+## Pull request review
+
+Describe the user-facing behavior, any change to the security claim, and the
+checks you ran. Add the relevant topology or CLI output when a transport or
+Docker example changes. CI runs on every pull request to `master` and on pushes
+to `master`. Required checks and the pull request rule are enforced by GitHub.
+Maintainers may ask for a smaller change or a clearer test before merging.
