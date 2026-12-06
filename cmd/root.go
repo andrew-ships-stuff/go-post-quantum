@@ -46,8 +46,8 @@ Command tour:
   gopq s2s demo         Service-to-service PQ channel: full in-process demo
   gopq s2s serve/call   Run the service-to-service channel across processes
 
-Everything under lib/ is an importable Go package — see the README for
-library usage examples.
+Everything under lib/ is an importable Go package — see
+docs/Library-Guide.md for library usage examples.
 
 Repository: https://github.com/andrew-ships-stuff/go-post-quantum`,
 	Version:       Version,

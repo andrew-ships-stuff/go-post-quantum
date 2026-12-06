@@ -45,9 +45,21 @@ to loopback and store demo keys and databases in named volumes.
 4. Do not add private keys, generated certificates, real credentials, or
    account-specific endpoints. The optional liboqs path stays behind the
    `liboqs` build tag so the default build remains free of cgo.
-5. Update the README and examples when a public API or workflow changes.
-   Document cryptographic limits precisely; a post-quantum key exchange does
-   not imply a post-quantum certificate signature.
+5. Update the README, the matching `docs/` wiki pages, and examples when a
+   public API or workflow changes. Document cryptographic limits precisely;
+   a post-quantum key exchange does not imply a post-quantum certificate
+   signature.
+
+## Documentation
+
+The README stays focused on the objective, building, running, and using the
+library in other projects. The extended documentation lives in `docs/`, which
+is also the source of truth for the GitHub wiki (`docs/Home.md` is the wiki
+home page). When you change a CLI flag, a library API, a protocol detail, or
+a Docker topology, update the matching wiki page in the same pull request.
+On every merge to `master`, the `wiki-sync` workflow mirrors `docs/` to the
+GitHub wiki automatically — see [docs/Development.md](docs/Development.md)
+for how it works and the token it needs.
 
 Run the relevant checks before requesting review:
 
