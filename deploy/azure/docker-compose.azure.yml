@@ -1,0 +1,16 @@
+name: gopq-azure
+services:
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: ["azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck"]
+    ports: ["127.0.0.1:10000:10000"]
+  azure-blob-demo:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    image: gopq:local
+    entrypoint: ["sh", "-c", "until nc -z azurite 10000; do sleep 1; done; exec azure-blob-demo"]
+    environment:
+      AZURITE_BLOB_URL: http://azurite:10000/devstoreaccount1
+    depends_on: [azurite]
+    profiles: [test]

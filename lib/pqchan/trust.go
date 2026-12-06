@@ -79,6 +79,20 @@ func TrustFromFiles(paths ...string) (*TrustSet, error) {
 	return t, nil
 }
 
+// TrustFromGlob loads an explicit peer allowlist from matching PEM files.
+// An empty match is an error so a mistyped mount path cannot start a service
+// with an unintended trust policy.
+func TrustFromGlob(pattern string) (*TrustSet, error) {
+	paths, err := filepath.Glob(pattern)
+	if err != nil {
+		return nil, fmt.Errorf("pqchan: invalid trust pattern: %w", err)
+	}
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("pqchan: no trusted peer keys match %q", pattern)
+	}
+	return TrustFromFiles(paths...)
+}
+
 // TrustTOFU returns a TrustSet that pins peer identities on first use,
 // persisting pins to the JSON file at path. The file (and its directory) is
 // created if missing.

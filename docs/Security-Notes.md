@@ -24,7 +24,8 @@ standards-track choice.
 
 ## Certificates stay classical
 
-Certificates are ECDSA P-256 here (`lib/tlsq.SelfSigned`). Go's
+Certificates are ECDSA P-256 here (`lib/tlsq.SelfSigned` and the local CA in
+[Certificate Signing](Certificate-Signing.md)). Go's
 `crypto/x509` cannot carry ML-DSA certificates yet; session quantum-safety
 comes from the key exchange, not the cert signature. Fully PQ PKI today
 requires non-stdlib stacks (e.g. OQS OpenSSL builds with SPHINCS+/Falcon
@@ -98,6 +99,9 @@ run.
   local-endpoint guard (`lib/aws/awsx`); they must never contact a real AWS
   account. Do not add real credentials, generated certificates, or
   account-specific endpoints to the repository.
+- GCP and Azure examples use local HTTP emulators and guarded endpoints.
+  Azurite's published development account key is test data and provides no
+  transport confidentiality. Neither emulator demonstrates PQ TLS.
 - Docker demos keep certs/keys/MySQL data in named volumes; `down -v` deletes
   them. Reset one peer's identity only with a deliberate plan — the other
   side's pin will (correctly) reject it.

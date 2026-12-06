@@ -1,0 +1,4 @@
+image:
+  repository: gopq
+  tag: local
+tlsSecretName: gopq-demo-tls

@@ -131,7 +131,7 @@ explicit or TOFU:
 
 | Mode | Constructor | Behavior |
 |---|---|---|
-| Explicit (recommended) | `TrustKeys(pubs...)`, `TrustFromFiles(paths...)` | Fixed set of authorized ML-DSA public keys (fingerprints); unknown peers rejected. Effectively a small PQ PKI where you distribute service identities out-of-band. |
+| Explicit (recommended) | `TrustKeys(pubs...)`, `TrustFromFiles(paths...)`, `TrustFromGlob(pattern)` | Fixed set of authorized ML-DSA public keys (fingerprints); unknown peers rejected. The glob constructor rejects an empty match. Distribute service identities out-of-band. |
 | TOFU | `TrustTOFU(path)` | First peer identity seen is pinned to a JSON file (`{"version":1,"pins":{fingerprint:{key_pem,fingerprint,pinned_at}}}`), written atomically (tmp + rename, mode `0600`). Convenient for demos/self-hosted; inherits SSH's first-use weakness — a MITM on the *very first* connection is trusted. |
 
 `gopq s2s serve/call` map these to `--trust-mode keys` (allowlist glob
