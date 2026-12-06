@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package greeter.v1;
+
+option go_package = "github.com/andrew-ships-stuff/go-post-quantum/gen/greeter/v1;greeterv1";
+
+// Greeter is a demonstration service showing how to build post-quantum
+// hardened gRPC services with Go.
+//
+// The transport security layer (TLS 1.3 with the X25519MLKEM768 hybrid key
+// exchange, negotiated automatically by Go 1.24+) protects every RPC on this
+// service against quantum computers. On top of that, optional ML-DSA request
+// authentication (see lib/grpcpq) provides post-quantum application-level
+// identity for service-to-service calls.
+service Greeter {
+  // SayHello returns a greeting. The server attaches details about the
+  // post-quantum TLS connection that carried the RPC to the reply.
+  rpc SayHello(HelloRequest) returns (HelloReply);
+
+  // StreamGreetings demonstrates server streaming over the same
+  // post-quantum secured channel.
+  rpc StreamGreetings(HelloRequest) returns (stream HelloReply);
+}
+
+// HelloRequest is the request message for the Greeter service.
+message HelloRequest {
+  // name is the name to greet. May be empty.
+  string name = 1;
+}
+
+// HelloReply is the response message for the Greeter service.
+message HelloReply {
+  // message is the greeting text.
+  string message = 1;
+
+  // pq describes the post-quantum properties of the TLS connection that
+  // carried this RPC. Populated by the server.
+  PQInfo pq = 2;
+}
+
+// PQInfo describes the key exchange negotiated for the connection carrying
+// an RPC.
+message PQInfo {
+  // group is the IANA name of the negotiated TLS key exchange group,
+  // for example "X25519MLKEM768".
+  string group = 1;
+
+  // group_id is the numeric TLS group (curve) ID, for example 4588
+  // (0x11ec for X25519MLKEM768).
+  uint32 group_id = 2;
+
+  // cipher_suite is the negotiated TLS cipher suite name, for example
+  // "TLS_AES_128_GCM_SHA256".
+  string cipher_suite = 3;
+
+  // tls_version is the negotiated TLS version, for example "TLS 1.3".
+  string tls_version = 4;
+
+  // post_quantum reports whether the negotiated key exchange is quantum
+  // resistant (i.e. it uses a post-quantum or hybrid post-quantum mechanism).
+  bool post_quantum = 5;
+}
