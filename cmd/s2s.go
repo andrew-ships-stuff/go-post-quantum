@@ -290,7 +290,7 @@ func s2sOptions() (pqchan.Options, error) {
 	var trust *pqchan.TrustSet
 	switch s2sTrustMode {
 	case "keys":
-		trust, err = pqchan.TrustFromFiles(filepath.Join(s2sKeysDir, "*.peer.pub"))
+		trust, err = pqchan.TrustFromGlob(filepath.Join(s2sKeysDir, "*.peer.pub"))
 		if err != nil {
 			return pqchan.Options{}, err
 		}

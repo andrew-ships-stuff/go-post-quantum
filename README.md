@@ -167,7 +167,10 @@ for the GitHub wiki:
 | [gRPC Request Auth](docs/gRPC-Request-Auth.md) | ML-DSA request auth: metadata, signed payload, replay/skew protection |
 | [Docker Examples](docs/Docker-Examples.md) | Local Compose topologies: REST, gRPC, pqchan, nginx, MySQL, Floci |
 | [GCP Examples](docs/GCP-Examples.md) | Local Cloud Storage SDK example and transport limits |
+| [Azure Examples](docs/Azure-Examples.md) | Local Blob SDK example with Azurite |
 | [Kubernetes and Helm](docs/Kubernetes-Helm.md) | TLS Secret, chart install, and negotiated-group probe |
+| [Certificate Signing](docs/Certificate-Signing.md) | Local CA issuance, TLS X.509 identity, ML-DSA application identity |
+| [Cloudflare and workerd](docs/Cloudflare-Workerd.md) | Local Worker to Go origin probe and hosted edge caveats |
 | [Security Notes](docs/Security-Notes.md) | Caveats, trust models, secret hygiene, known limitations |
 | [Development](docs/Development.md) | Dev loop, Makefile, code generation, CI, contributing workflow |
 

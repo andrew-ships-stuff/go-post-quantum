@@ -1,0 +1,7 @@
+image:
+  repository: gopq
+  tag: local
+  pullPolicy: IfNotPresent
+warehouseSecretName: "" # contains warehouse.sig.key and orders.peer.pub
+ordersSecretName: "" # contains orders.sig.key and warehouse.peer.pub
+port: 7443

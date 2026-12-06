@@ -19,6 +19,7 @@ github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
 | **`lib/aws/awsx`** | Local-only AWS SDK v2 config with fake credentials, endpoint guard, and TLS transport reporting |
 | **`lib/aws/{s3,kms,secretsmanager,dynamodb}`** | Small service wrappers used by the standalone Floci examples |
 | **`lib/gcp/gcs`** | Official Cloud Storage SDK client restricted to a local HTTP emulator, with a bucket and object round trip |
+| **`lib/azure/blob`** | Official Azure Blob SDK client restricted to local Azurite, with a container and blob round trip |
 | **`lib/oqsx`** | Optional cgo/liboqs KEM helpers under the `liboqs` build tag |
 
 ## Quick taste: KEM + signature in ten lines
@@ -162,9 +163,11 @@ zero infrastructure. The wire protocol is fully specified on the
 import "github.com/andrew-ships-stuff/go-post-quantum/lib/pqchan"
 
 // Server side:
+serverTrust, err := pqchan.TrustFromGlob("keys/*.peer.pub")
+if err != nil { return err }
 l, _ := pqchan.Listen(":7443", pqchan.Options{
-    Identity: serverKeyPair,                          // *pqsig.KeyPair (ML-DSA)
-    Trust:    pqchan.TrustFromFiles("keys/*.peer.pub"), // or TrustTOFU(path)
+    Identity: serverKeyPair, // *pqsig.KeyPair (ML-DSA)
+    Trust:    serverTrust,
 })
 for {
     conn, err := l.Accept()   // performs the pqchan handshake
@@ -172,9 +175,11 @@ for {
 }
 
 // Client side:
+clientTrust, err := pqchan.TrustFromFiles("keys/warehouse.sig.pub")
+if err != nil { return err }
 conn, err := pqchan.Dial(ctx, "warehouse:7443", pqchan.Options{
     Identity: clientKeyPair,
-    Trust:    pqchan.TrustFromFiles("keys/warehouse.sig.pub"),
+    Trust:    clientTrust,
 })
 conn.Send(Task{ID: 1, Payload: "invoice-42"})   // JSON, one authenticated record
 var result Result
@@ -189,7 +194,7 @@ fmt.Print(conn.Info().String())  // full handshake transcript for logs
 - `Conn`: `Send(any)`/`Recv(any)` (JSON records), `Info()` (handshake
   transcript), `RemoteIdentity()`, `RemoteAddr()`/`LocalAddr()`, `Close()`
   (sends a close-notify record).
-- Trust constructors: `TrustKeys(pubs...)`, `TrustFromFiles(paths...)`
+- Trust constructors: `TrustKeys(pubs...)`, `TrustFromFiles(paths...)`, `TrustFromGlob(pattern)`
   (explicit allowlist — recommended), `TrustTOFU(path)` (SSH-style pinning,
   JSON pin file written atomically). Helpers: `LoadIdentity`,
   `LoadOrCreateIdentity`, `SaveKeyPair`, `IsPrivateKeyPEM`, `DefaultLogger`.

@@ -16,7 +16,7 @@ GOBINDIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 .DEFAULT_GOAL := help
 .DELETE_ON_ERROR:
-.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-up aws-down aws-test gcp-up gcp-down gcp-test helm-lint docker-liboqs
+.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-up aws-down aws-test gcp-up gcp-down gcp-test azure-up azure-down azure-test helm-lint docker-liboqs
 
 help:
 	@echo "go-post-quantum — available targets"
@@ -42,6 +42,8 @@ help:
 	@echo "  make aws-down      stop Floci"
 	@echo "  make gcp-test      run local Cloud Storage example"
 	@echo "  make gcp-down      stop local Cloud Storage emulator"
+	@echo "  make azure-test    run local Azure Blob example"
+	@echo "  make azure-down    stop local Azurite emulator"
 	@echo "  make helm-lint     validate the Kubernetes chart"
 
 build:
@@ -98,11 +100,13 @@ docker-setup: docker-build
 	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql --profile mysql-sign --profile peers config --quiet
 	docker compose -f deploy/aws/docker-compose.aws.yml config --quiet
 	docker compose -f deploy/gcp/docker-compose.gcp.yml config --quiet
+	docker compose -f deploy/azure/docker-compose.azure.yml config --quiet
 	docker compose -f deploy/docker-compose.yml --profile nginx --profile mysql pull nginx mysql
 	docker run --rm nginx:stable-alpine sh -c 'nginx -V 2>&1 | grep -E "OpenSSL 3\\.(5|[6-9]|[1-9][0-9])\\."'
 	docker run --rm mysql:innovation sh -ec 'mysqld --version; openssl version | grep -E "OpenSSL 3\\.(5|[6-9]|[1-9][0-9])\\."; mysql --help | grep -q -- "--force-pqc"'
 	docker compose -f deploy/aws/docker-compose.aws.yml pull
 	docker compose -f deploy/gcp/docker-compose.gcp.yml pull gcs
+	docker compose -f deploy/azure/docker-compose.azure.yml pull azurite
 
 docker-up: docker-build
 	docker compose -f deploy/docker-compose.yml up -d rest grpc warehouse
@@ -166,3 +170,15 @@ gcp-test: gcp-up
 helm-lint:
 	helm lint deploy/helm/gopq -f deploy/helm/gopq/values-example.yaml
 	helm template demo deploy/helm/gopq -f deploy/helm/gopq/values-example.yaml >/dev/null
+	helm lint deploy/helm/pqchan-peers -f deploy/helm/pqchan-peers/values-example.yaml
+	helm template demo deploy/helm/pqchan-peers -f deploy/helm/pqchan-peers/values-example.yaml >/dev/null
+
+azure-up:
+	docker compose -f deploy/azure/docker-compose.azure.yml up -d azurite
+
+azure-down:
+	docker compose -f deploy/azure/docker-compose.azure.yml down
+
+azure-test: azure-up
+	docker compose -f deploy/azure/docker-compose.azure.yml build azure-blob-demo
+	docker compose -f deploy/azure/docker-compose.azure.yml run --rm azure-blob-demo

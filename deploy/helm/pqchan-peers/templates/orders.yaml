@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-orders
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+      containers:
+        - name: orders
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["s2s", "call", "--addr", "{{ .Release.Name }}-warehouse:{{ .Values.port }}", "--name", "orders", "--keys-dir", "/keys", "--trust-mode", "keys", "--count", "1", "--message", "pod-to-pod"]
+          volumeMounts:
+            - name: identity
+              mountPath: /keys
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: identity
+          secret:
+            secretName: {{ .Values.ordersSecretName | quote }}
+            defaultMode: 0440

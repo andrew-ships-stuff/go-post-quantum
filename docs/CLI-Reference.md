@@ -326,6 +326,10 @@ identities (generated on first use) and two trust modes:
 | `tofu` (default) | pinned on first use, SSH-style | `keys/tofu-<name>.json` |
 | `keys` | explicit allowlist | glob `keys/*.peer.pub` |
 
+`keys` mode fails at startup if no `*.peer.pub` file matches. The peer public
+keys must be provisioned before the process starts; see the pod to pod
+example in [Kubernetes and Helm](Kubernetes-Helm.md).
+
 Identity files follow `keys/<name>.sig.key` (private, `0600`) and
 `keys/<name>.sig.pub` (public). Resetting a peer's identity while keeping the
 other side's pin (or allowlist) correctly rejects the connection. The full

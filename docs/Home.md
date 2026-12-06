@@ -35,7 +35,10 @@ No cgo. No third-party crypto. One static binary.
 | [gRPC Request Auth](gRPC-Request-Auth.md) | The ML-DSA request-authentication protocol: metadata, signed payload, replay and clock-skew protection |
 | [Docker Examples](Docker-Examples.md) | Local Compose topologies: REST, gRPC, pqchan, nginx, MySQL 26.10, and Floci AWS emulation |
 | [GCP Examples](GCP-Examples.md) | Cloud Storage with the official Go SDK and a local HTTP emulator |
+| [Azure Examples](Azure-Examples.md) | Blob Storage with the official Go SDK and local Azurite |
 | [Kubernetes and Helm](Kubernetes-Helm.md) | REST and gRPC deployments with mounted certificates and PQ readiness checks |
+| [Certificate Signing](Certificate-Signing.md) | Classical X.509 CA issuance and separate ML-DSA application signatures |
+| [Cloudflare and workerd](Cloudflare-Workerd.md) | Local Worker to Go origin group measurement and Cloudflare settings |
 | [Security Notes](Security-Notes.md) | Threat-model caveats, trust models, secret hygiene, and known limitations |
 | [Development](Development.md) | Repository layout, dev loop, Makefile targets, CI, and contributing workflow |
 
@@ -44,7 +47,7 @@ No cgo. No third-party crypto. One static binary.
 ```
 cmd/            cobra CLI (thin layer over lib/)
 docs/           this wiki (source of truth; synced to the GitHub wiki)
-examples/       standalone Go, MySQL, AWS, GCP, peer, and liboqs programs
+examples/       standalone Go, MySQL, AWS, GCP, Azure, cert, peer, and liboqs programs
 deploy/         Dockerfiles, Compose files, nginx and MySQL configuration
 lib/            the importable product (see Library Guide)
 gen/            protoc-generated gRPC stubs (committed)

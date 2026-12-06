@@ -66,7 +66,7 @@ CI additionally runs `go test -race ./lib/...` on Linux.
 | `make install` | Install `gopq` into `$(go env GOBIN or GOPATH)/bin` (prints a PATH tip) |
 | `make clean` | Remove `bin/` |
 | `make docker-build` | Build the `gopq:local` image |
-| `make docker-setup` | Build image, validate Compose files, pull nginx/MySQL, verify OpenSSL ≥ 3.5 and `--force-pqc` inside the containers, pull Floci and fake-gcs-server |
+| `make docker-setup` | Build image, validate Compose files, pull nginx/MySQL, verify OpenSSL ≥ 3.5 and `--force-pqc` inside the containers, pull Floci, fake-gcs-server, and Azurite |
 | `make docker-up` / `make docker-down` | Start/stop REST, gRPC, warehouse |
 | `make docker-test` | orders → warehouse, REST check, gRPC check |
 | `make nginx-test` | nginx hybrid TLS + verified HTTPS upstream + PQ check |
@@ -74,6 +74,7 @@ CI additionally runs `go test -race ./lib/...` on Linux.
 | `make mysql-test` / `make mysql-inventory` / `make mysql-sign-test` | MySQL PQC demos (see [Docker Examples](Docker-Examples.md)) |
 | `make aws-up` / `make aws-test` / `make aws-down` | Floci + local AWS SDK examples |
 | `make gcp-up` / `make gcp-test` / `make gcp-down` | Local Cloud Storage SDK example |
+| `make azure-up` / `make azure-test` / `make azure-down` | Local Azure Blob SDK example |
 | `make helm-lint` | Lint and render the REST Kubernetes chart; requires Helm |
 | `make docker-liboqs` | Build the optional liboqs image |
 
@@ -103,7 +104,8 @@ manual dispatch; `permissions: {}` at top level, read-only per job):
   `-race ./lib/...` on Linux
 - **Docker integration** — `make docker-setup`, `docker-test`, `nginx-test`,
   `peer-test`, `mysql-test mysql-inventory`, `mysql-sign-test`, `aws-test`,
-  `gcp-test`, then `docker-down aws-down gcp-down` (always, if checkout succeeded)
+  `gcp-test`, `azure-test`, then `docker-down aws-down gcp-down azure-down`
+  (always, if checkout succeeded)
 - **liboqs** — `make docker-liboqs`
 
 **.github/workflows/security.yml** (PRs, pushes, weekly schedule, manual):

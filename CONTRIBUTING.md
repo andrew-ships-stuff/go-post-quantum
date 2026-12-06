@@ -20,6 +20,8 @@ Use Go 1.27.4 or newer, a recent Git, and Docker with Compose for container test
 The AWS examples use fake credentials and a local Floci emulator. The GCP
 example uses an unauthenticated local Cloud Storage emulator. Examples must not
 contact real cloud accounts.
+The Azure example uses Azurite's published development account and local HTTP
+endpoint. Never substitute real Azure credentials in the fixture.
 
 ```sh
 git clone https://github.com/andrew-ships-stuff/go-post-quantum.git
@@ -28,6 +30,7 @@ go mod download
 make lint test
 make docker-setup
 make gcp-test
+make azure-test
 make helm-lint
 ```
 
@@ -69,9 +72,9 @@ Run the relevant checks before requesting review:
 ```sh
 make lint test
 make security
-make docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-test gcp-test helm-lint
+make docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-test gcp-test azure-test helm-lint
 make docker-liboqs  # when touching the optional liboqs path or Dockerfile
-make docker-down aws-down gcp-down
+make docker-down aws-down gcp-down azure-down
 ```
 
 `make security` runs govulncheck (called-code SCA) and gosec (SAST). GitHub CI
