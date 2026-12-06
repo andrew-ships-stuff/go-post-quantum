@@ -3,10 +3,12 @@ name: wiki-sync
 # Mirror docs/ (the documentation source of truth) into the GitHub wiki.
 #
 # Runs only after changes land on master (plus manual dispatch), so pull
-# request code can never reach the WIKI_SYNC_TOKEN secret. The wiki push
-# authenticates with that secret — a classic PAT with `repo` scope — because
-# GITHUB_TOKEN cannot write to wikis and fine-grained PATs do not support
-# them. GITHUB_TOKEN itself stays read-only here.
+# request code can never reach the WIKI_SSH_KEY secret. The wiki push
+# authenticates over SSH with a read-write deploy key on this repository —
+# a deploy key also covers OWNER/REPO.wiki.git (the wiki is a separate repo,
+# but GitHub extends the main repo's deploy keys to it). GITHUB_TOKEN cannot
+# write to wikis and PATs would need account-wide 'repo' scope, so the
+# deploy key is the tighter option; GITHUB_TOKEN stays read-only here.
 
 on:
   push:
@@ -39,8 +41,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install the wiki deploy key
+        env:
+          WIKI_SSH_KEY: ${{ secrets.WIKI_SSH_KEY }}
+        run: |
+          if [ -z "$WIKI_SSH_KEY" ]; then
+            echo "::error::WIKI_SSH_KEY secret is not set. Add the private half of a read-write deploy key for this repo (see docs/Development.md)."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$WIKI_SSH_KEY" > ~/.ssh/wiki_deploy_key
+          chmod 600 ~/.ssh/wiki_deploy_key
+          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
       - name: Sync wiki from docs/
         env:
-          WIKI_SYNC_TOKEN: ${{ secrets.WIKI_SYNC_TOKEN }}
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/wiki_deploy_key -o IdentitiesOnly=yes
           DRY_RUN: ${{ inputs.dry_run }}
         run: ./scripts/wiki-sync.sh

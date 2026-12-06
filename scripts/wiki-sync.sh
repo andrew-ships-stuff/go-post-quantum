@@ -12,9 +12,13 @@
 #   DRY_RUN=true                          compute + show the diff; never pushes
 #   WIKI_SRC_DIR=<dir>                    source directory (default: docs)
 #
-# Authentication (CI): WIKI_SYNC_TOKEN must hold a *classic* PAT with `repo`
-# scope. GITHUB_TOKEN cannot write to wikis, and fine-grained PATs do not
-# support them.
+# Authentication (CI): the wiki repo is pushed over SSH with a deploy key —
+# a read-write deploy key on this repository also covers OWNER/REPO.wiki.git
+# (verified empirically; deploy keys cannot be attached to the wiki repo
+# directly, there is no wiki settings page). The workflow stores the private
+# key in the WIKI_SSH_KEY secret and installs it in ~/.ssh. GITHUB_TOKEN
+# cannot write to wikis, and PATs would need account-wide 'repo' scope; the
+# deploy key is scoped to this repo only and never appears in a URL.
 #
 # Link rewriting (applied to the wiki copy only, so both destinations work):
 #   ](Page.md#anchor)  ->  ](Page#anchor)
@@ -28,12 +32,6 @@ SRC_DIR="${WIKI_SRC_DIR:-docs}"
 
 log() { printf 'wiki-sync: %s\n' "$*"; }
 die() { printf 'wiki-sync: error: %s\n' "$*" >&2; exit 1; }
-
-# scrub_stream filters the PAT out of any git output that reaches the logs.
-# Classic PATs are alphanumeric, so a literal sed substitution is safe.
-scrub_stream() {
-	sed "s|${WIKI_SYNC_TOKEN:-__NO_TOKEN__}|***REDACTED***|g"
-}
 
 # --- determine owner/repo ----------------------------------------------------
 
@@ -90,9 +88,7 @@ fi
 # --- CI mode: clone the wiki, sync, commit, push -------------------------------
 
 if [ -z "${WIKI_REMOTE:-}" ]; then
-	[ -n "${WIKI_SYNC_TOKEN:-}" ] ||
-		die "WIKI_SYNC_TOKEN is not set. Store a classic PAT with 'repo' scope as a repository secret: GITHUB_TOKEN cannot write to wikis, and fine-grained PATs do not support them."
-	WIKI_REMOTE="https://x-access-token:${WIKI_SYNC_TOKEN}@github.com/${REPO_SLUG}.wiki.git"
+	WIKI_REMOTE="git@github.com:${REPO_SLUG}.wiki.git"
 fi
 
 WORKDIR="$(mktemp -d)"
@@ -101,8 +97,8 @@ trap "rm -rf '$WORKDIR'" EXIT
 WIKI="$WORKDIR/wiki"
 
 log "cloning the wiki of ${REPO_SLUG} ..."
-if ! git clone --quiet "$WIKI_REMOTE" "$WIKI" 2>&1 | scrub_stream; then
-	die "could not clone ${REPO_SLUG}.wiki.git — is the wiki feature enabled? Create the first wiki page once in the web UI, then re-run this workflow."
+if ! git clone --quiet "$WIKI_REMOTE" "$WIKI"; then
+	die "could not clone ${REPO_SLUG}.wiki.git — is the wiki feature enabled, and is the SSH deploy key (WIKI_SSH_KEY) installed with write access? Create the first wiki page once in the web UI, then re-run this workflow."
 fi
 
 cd "$WIKI"
@@ -143,7 +139,7 @@ fi
 git -c user.name='github-actions[bot]' \
 	-c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
 	commit --quiet -m "$commit_msg"
-if ! git push --quiet origin "HEAD:refs/heads/${branch}" 2>&1 | scrub_stream; then
+if ! git push --quiet origin "HEAD:refs/heads/${branch}"; then
 	die "git push to the wiki failed"
 fi
 log "wiki synced from ${SRC_DIR}/ onto branch ${branch}."

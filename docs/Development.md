@@ -135,12 +135,16 @@ regression test.
   absolute `github.com/.../blob/master/FILE.md` URLs, and pushes with the
   `github-actions[bot]` identity. The wiki is fully generated: manual edits
   there are overwritten by the next sync.
-- The workflow authenticates with the `WIKI_SYNC_TOKEN` repository secret: a
-  **classic PAT with `repo` scope**. `GITHUB_TOKEN` cannot write to wikis and
-  fine-grained PATs do not support them. The job runs only on `master` (never
-  on pull requests), so untrusted code cannot reach the secret, and
-  `GITHUB_TOKEN` itself stays read-only. The wiki must be enabled and
-  initialized once (create the first page via the web UI) before the first
+- The workflow authenticates over **SSH with a deploy key**: a read-write
+  deploy key on this repository also covers `OWNER/REPO.wiki.git` (the wiki is
+  a separate repo, but GitHub extends the main repo's deploy keys to it). The
+  private half lives in the `WIKI_SSH_KEY` repository secret; the workflow
+  installs it and pins `GIT_SSH_COMMAND` to it. This is tighter than a PAT:
+  `GITHUB_TOKEN` cannot write to wikis, fine-grained PATs do not support them,
+  and a classic PAT would need account-wide `repo` scope. The job runs only on
+  `master` (never on pull requests), so untrusted code cannot reach the
+  secret, and `GITHUB_TOKEN` itself stays read-only. The wiki must be enabled
+  and initialized once (create the first page via the web UI) before the first
   sync can push.
 - Keep security claims precise: a post-quantum key exchange does not imply a
   post-quantum certificate signature. When a transport or Docker example
