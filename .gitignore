@@ -23,6 +23,7 @@ docker-compose.override.yml
 
 # ── Maintainer working documents (kept out of the public repo) ────────────
 PLAN.md
+references/
 
 # ── OS / editor noise ─────────────────────────────────────────────────────
 .DS_Store
