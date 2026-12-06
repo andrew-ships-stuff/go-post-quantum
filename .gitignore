@@ -1,1 +1,31 @@
+# ── Runtime-generated secret material — NEVER commit ─────────────────────
+# Created on first run of `pq rest serve`, `pq grpc serve`, `pq s2s *`:
+keys/
+certs/
+*.pem
+*.key
+*.crt
+tofu-*.json
+
+# ── Build artifacts ───────────────────────────────────────────────────────
+bin/
+dist/
+/pq
+*.exe
+*.test
+coverage.out
+*.out
+
+# ── Local overrides ───────────────────────────────────────────────────────
+docker-compose.override.yml
+.env
+.env.*
+
+# ── Maintainer working documents (kept out of the public repo) ────────────
 PLAN.md
+
+# ── OS / editor noise ─────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+*.swp

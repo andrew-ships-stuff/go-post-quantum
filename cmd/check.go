@@ -199,14 +199,11 @@ func parseTarget(target string) (host, port string, err error) {
 	}
 	host, port, err = net.SplitHostPort(target)
 	if err != nil {
-		// No port given.
-		if strings.Count(target, ":") == 1 {
-			// Might be a bare IPv6 — require brackets for those.
-			host = target
-			port = "443"
-			return host, port, nil
+		// No port component: bare hostname (or bare IPv6 literal) — default to 443.
+		if strings.Contains(target, "://") || target == "" {
+			return "", "", fmt.Errorf("invalid target %q (want host, host:port, or URL)", target)
 		}
-		return "", "", fmt.Errorf("invalid target %q (want host, host:port, or URL)", target)
+		return target, "443", nil
 	}
 	return host, port, nil
 }

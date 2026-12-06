@@ -100,12 +100,12 @@ Try it:
 		}
 
 		server := grpcpq.NewGreeterServer(logger)
-		srvOpts := []grpc.ServerOption{
-			grpc.Creds(creds),
-			grpc.UnaryInterceptor(grpcpq.ChainInterceptors(interceptors...)),
+		srvOpts := []grpc.ServerOption{grpc.Creds(creds)}
+		if len(interceptors) > 0 {
+			srvOpts = append(srvOpts, grpc.ChainUnaryInterceptor(interceptors...))
 		}
-		for _, si := range streamInterceptors {
-			srvOpts = append(srvOpts, grpc.StreamInterceptor(si))
+		if len(streamInterceptors) > 0 {
+			srvOpts = append(srvOpts, grpc.ChainStreamInterceptor(streamInterceptors...))
 		}
 		srv := grpc.NewServer(srvOpts...)
 		grpcpq.RegisterGreeter(srv, server)
@@ -182,8 +182,8 @@ trust that key (--trusted-keys) or run in --trust-any demo mode.`,
 			}
 			fmt.Printf("client ML-DSA identity: %s\n", kp.Public().Fingerprint())
 			dialOpts = append(dialOpts,
-				grpc.WithUnaryInterceptor(grpcpq.MLDSAAuthUnaryClientInterceptor(kp)),
-				grpc.WithStreamInterceptor(grpcpq.MLDSAAuthStreamClientInterceptor(kp)),
+				grpc.WithChainUnaryInterceptor(grpcpq.MLDSAAuthUnaryClientInterceptor(kp)),
+				grpc.WithChainStreamInterceptor(grpcpq.MLDSAAuthStreamClientInterceptor(kp)),
 			)
 		}
 

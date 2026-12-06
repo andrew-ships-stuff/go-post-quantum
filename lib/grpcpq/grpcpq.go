@@ -26,11 +26,19 @@
 //	creds, _ := grpcpq.ServerTransportSecurity(cert)
 //	grpcServer := grpc.NewServer(
 //		grpc.Creds(creds),
-//		grpc.UnaryInterceptor(grpcpq.ChainInterceptors(
+//		// NOTE: use grpc.ChainUnaryInterceptor / grpc.ChainStreamInterceptor
+//		// (the modern composition APIs). The deprecated grpc.UnaryInterceptor /
+//		// grpc.StreamInterceptor options were observed to stall unary RPCs
+//		// (headers sent, request body never dispatched) when combined with
+//		// hand-composed interceptors on grpc-go v1.85.
+//		grpc.ChainUnaryInterceptor(
 //			grpcpq.PQInfoUnaryInterceptor(),
 //			grpcpq.MLDSAAuthUnaryInterceptor(grpcpq.AuthOptions{Trusted: trustedKeys}),
-//		)),
-//		grpc.StreamInterceptor(grpcpq.MLDSAAuthStreamInterceptor(grpcpq.AuthOptions{Trusted: trustedKeys})),
+//		),
+//		grpc.ChainStreamInterceptor(
+//			grpcpq.PQInfoStreamInterceptor(),
+//			grpcpq.MLDSAAuthStreamInterceptor(grpcpq.AuthOptions{Trusted: trustedKeys}),
+//		),
 //	)
 //
 // Usage (client):
@@ -38,8 +46,8 @@
 //	creds, _ := grpcpq.ClientTransportSecurity("localhost", rootCAs)
 //	grpcClient := grpc.NewClient(addr,
 //		grpc.WithTransportCredentials(creds),
-//		grpc.WithUnaryInterceptor(grpcpq.MLDSAAuthUnaryClientInterceptor(keyPair)),
-//		grpc.WithStreamInterceptor(grpcpq.MLDSAAuthStreamClientInterceptor(keyPair)),
+//		grpc.WithChainUnaryInterceptor(grpcpq.MLDSAAuthUnaryClientInterceptor(keyPair)),
+//		grpc.WithChainStreamInterceptor(grpcpq.MLDSAAuthStreamClientInterceptor(keyPair)),
 //	)
 package grpcpq
 
@@ -442,6 +450,12 @@ func MLDSAAuthStreamClientInterceptor(kp *pqsig.KeyPair) grpc.StreamClientInterc
 }
 
 // ChainInterceptors composes server unary interceptors left-to-right.
+//
+// Deprecated: prefer grpc.ChainUnaryInterceptor / grpc.ChainStreamInterceptor,
+// which compose interceptors natively. (The deprecated grpc.UnaryInterceptor
+// server option misbehaves with hand-composed chains on grpc-go v1.85.)
+// This helper remains for callers that need a single composed
+// grpc.UnaryServerInterceptor value, e.g. inside a custom transport wrapper.
 func ChainInterceptors(is ...grpc.UnaryServerInterceptor) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		h := handler
