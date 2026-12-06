@@ -11,6 +11,8 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/kms v1.63.3
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1
 	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.51.3
+	github.com/aws/aws-sdk-go-v2/service/sns v1.48.3
+	github.com/aws/aws-sdk-go-v2/service/sqs v1.53.3
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/open-quantum-safe/liboqs-go v0.16.0
 	github.com/spf13/cobra v1.10.2

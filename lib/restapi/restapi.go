@@ -289,7 +289,7 @@ func (s *Server) handlePQPolicy(w http.ResponseWriter, _ *http.Request) {
 	policy := PQPolicy{
 		Version: "1",
 		Service: ServiceName,
-		Transport: "TLS 1.2+ with Go default groups; TLS 1.3 connections negotiate " +
+		Transport: "TLS 1.2+ with Go default groups; TLS 1.3 peers can negotiate " +
 			"the X25519MLKEM768 hybrid post-quantum key exchange (FIPS 203 ML-KEM-768 + X25519)",
 		Groups: []string{
 			"X25519MLKEM768",
@@ -297,11 +297,10 @@ func (s *Server) handlePQPolicy(w http.ResponseWriter, _ *http.Request) {
 			"SecP384r1MLKEM1024",
 			"MLKEM1024",
 		},
-		Signature: "ML-DSA (FIPS 204) for application-layer response signing",
-		Notes: "Certificates remain classical (ECDSA P-256) because X.509/Go crypto/x509 " +
-			"does not yet support post-quantum signature algorithms; the session's quantum " +
-			"safety comes from the key exchange, and application data is additionally " +
-			"signed with ML-DSA.",
+		Signature: "Optional ML-DSA (FIPS 204) application-layer response signing",
+		Notes: "TLS key exchange and certificate signatures are separate. The default demo " +
+			"certificate uses ECDSA P-256; Go 1.27 also supports ML-DSA X.509. " +
+			"Inspect the negotiated group and verified certificate on each connection.",
 	}
 	writeJSON(w, http.StatusOK, policy)
 }

@@ -72,7 +72,7 @@ Run the relevant checks before requesting review:
 ```sh
 make lint test
 make security
-make docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test aws-test gcp-test azure-test helm-lint
+make docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test mldsa-tls-test aws-test gcp-test azure-test helm-lint
 make docker-liboqs  # when touching the optional liboqs path or Dockerfile
 make docker-down aws-down gcp-down azure-down
 ```

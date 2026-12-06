@@ -23,8 +23,10 @@ kubectl -n gopq-demo rollout status deployment/demo-gopq
 kubectl -n gopq-demo port-forward service/demo-gopq 8443:8443
 ```
 
-The local signer creates a classical ECDSA certificate with both `localhost`
-and the Service DNS name in its SAN. Keep `ca.key` out of the cluster. See
+The local signer creates an ECDSA certificate by default with both `localhost`
+and the Service DNS name in its SAN. It can also issue ML-DSA-65 certificates
+with `-algorithm mldsa65` for Go clients that support them. Keep `ca.key` out
+of the cluster. See
 [Certificate Signing](Certificate-Signing.md) for the issuance and trust model.
 
 In another terminal, inspect the handshake:
@@ -43,8 +45,9 @@ edge separately. Kubernetes and Helm themselves provide no PQ guarantee.
 Set `mode: grpc` and `service.port: 9443` to deploy the gRPC Greeter instead.
 The chart does not enable ML-DSA request authentication. REST runs with
 `--no-sign` because the mounted Secret is read-only and the CLI otherwise
-generates a signing key. TLS uses classical X.509 certificate identity; the
-chart's PQ claim concerns key exchange only.
+generates a signing key. The default certificate is classical ECDSA X.509;
+the optional ML-DSA certificate changes TLS identity signatures but does
+not change the need to verify the negotiated key exchange group.
 
 The pod runs without root, drops Linux capabilities, and mounts the Secret
 read-only. Give the image a registry tag in `image.repository` and `image.tag`

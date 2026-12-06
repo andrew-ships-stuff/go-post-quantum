@@ -20,8 +20,8 @@ import (
 //     or constructed in code). This is the recommended production model —
 //     it is effectively a small PQ PKI where you distribute service
 //     identities out-of-band.
-//   - TOFU ("trust on first use"): the first peer identity seen for a given
-//     role/endpoint is pinned to a JSON file on disk. Convenient for demos
+//   - TOFU ("trust on first use"): the first peer identity seen by a TrustSet
+//     is pinned to a JSON file on disk. A TOFU file accepts one peer. Convenient for demos
 //     and self-hosted setups; it inherits SSH's TOFU weaknesses (a MITM on
 //     the very first connection is trusted), so prefer explicit keys when
 //     you can.
@@ -108,11 +108,18 @@ func TrustTOFU(path string) (*TrustSet, error) {
 		if err := json.Unmarshal(data, &f); err != nil {
 			return nil, fmt.Errorf("pqchan: parse TOFU file %s: %w", path, err)
 		}
+		if f.Version != 1 || len(f.Pins) > 1 {
+			return nil, fmt.Errorf("pqchan: TOFU file %s has unsupported version or multiple peer pins", path)
+		}
 		t.pins = f.Pins
 		if t.pins == nil {
 			t.pins = make(map[string]tofuPin)
 		}
-		for fp := range t.pins {
+		for fp, pin := range t.pins {
+			pub, err := pqsig.LoadPublicPEM([]byte(pin.KeyPEM))
+			if err != nil || pin.Fingerprint != fp || pub.Fingerprint() != fp {
+				return nil, fmt.Errorf("pqchan: TOFU file %s has an invalid peer pin", path)
+			}
 			t.keys[fp] = struct{}{}
 		}
 		return t, nil
@@ -139,9 +146,8 @@ func (t *TrustSet) Add(pub pqsig.PublicKey) {
 	t.keys[pub.Fingerprint()] = struct{}{}
 }
 
-// Verify checks a peer identity against the trust policy. In TOFU mode an
-// unknown key is pinned on first use and accepted; in explicit mode unknown
-// keys are rejected.
+// Verify checks a peer identity against the trust policy. In TOFU mode only
+// the first key is pinned; subsequent unknown keys are rejected.
 func (t *TrustSet) Verify(pub pqsig.PublicKey) error {
 	fp := pub.Fingerprint()
 	t.mu.Lock()
@@ -151,6 +157,9 @@ func (t *TrustSet) Verify(pub pqsig.PublicKey) error {
 	}
 	if t.tofuPath == "" {
 		return fmt.Errorf("identity %s is not in the trust set (use TrustKeys/TrustFromFiles or TOFU mode)", fp)
+	}
+	if len(t.pins) != 0 {
+		return fmt.Errorf("pqchan: identity %s does not match the pinned TOFU peer", fp)
 	}
 	if t.pins == nil {
 		t.pins = make(map[string]tofuPin)
@@ -166,6 +175,8 @@ func (t *TrustSet) Verify(pub pqsig.PublicKey) error {
 	}
 	t.keys[fp] = struct{}{}
 	if err := t.persistTOFU(); err != nil {
+		delete(t.pins, fp)
+		delete(t.keys, fp)
 		return err
 	}
 	return nil

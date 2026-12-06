@@ -1,4 +1,4 @@
-// Command aws-demo exercises four AWS SDK v2 packages against Floci only.
+// Command aws-demo exercises AWS SDK v2 packages against Floci only.
 // It never loads real credentials or sends requests to AWS.
 package main
 
@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/aws/awsx"
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/aws/dynamodb"
+	"github.com/andrew-ships-stuff/go-post-quantum/lib/aws/eventing"
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/aws/kms"
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/aws/s3"
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/aws/secretsmanager"
@@ -101,6 +102,13 @@ func main() {
 		v, err := s.Get(ctx, name, "demo")
 		if err == nil {
 			fmt.Println("dynamodb:", v)
+		}
+		return err
+	})
+	run("sns-sqs", func() error {
+		got, err := eventing.Fanout(ctx, cfg, name, "local fanout")
+		if err == nil {
+			fmt.Println("sns-sqs:", got)
 		}
 		return err
 	})

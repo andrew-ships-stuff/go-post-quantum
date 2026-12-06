@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -33,6 +34,9 @@ Examples:
   # Probe your local quantum-safe REST server:
   gopq check localhost:8443 --insecure
 
+  # Verify a locally issued certificate and require PQ key exchange:
+  gopq check localhost:8443 --ca-file certs/signed-demo/ca.crt --require-pq
+
   # Show the classical fallback as well (client offers only classical groups):
   gopq check cloudflare.com --classical
 
@@ -51,7 +55,17 @@ Exit codes: 0 = connected, 1 = connection error, 2 = connected but
 		}
 		address := net.JoinHostPort(host, port)
 
-		info, err := probeTLS(address, checkTimeout, checkInsecure, false)
+		if checkCAFile != "" && checkInsecure {
+			return fmt.Errorf("--ca-file and --insecure cannot be combined")
+		}
+		var roots *x509.CertPool
+		if checkCAFile != "" {
+			roots, err = tlsq.LoadCertPool(checkCAFile)
+			if err != nil {
+				return err
+			}
+		}
+		info, err := probeTLS(address, checkTimeout, roots, checkInsecure, false)
 		if err != nil {
 			return err
 		}
@@ -59,7 +73,7 @@ Exit codes: 0 = connected, 1 = connection error, 2 = connected but
 
 		if checkClassical {
 			fmt.Println("\nClassical-only client (CurvePreferences set explicitly — what NOT to do in production):")
-			classical, err := probeTLS(address, checkTimeout, checkInsecure, true)
+			classical, err := probeTLS(address, checkTimeout, roots, checkInsecure, true)
 			if err != nil {
 				fmt.Printf("  probe failed: %v\n", err)
 			} else {
@@ -83,22 +97,26 @@ var (
 	checkRequirePQ bool
 	checkTimeout   time.Duration
 	checkJSON      bool
+	checkCAFile    string
 )
 
 type probeResult struct {
-	Address     string `json:"address"`
-	Version     string `json:"tls_version"`
-	CipherSuite string `json:"cipher_suite"`
-	Group       string `json:"group"`
-	GroupID     uint16 `json:"group_id"`
-	GroupHex    string `json:"group_hex"`
-	Description string `json:"group_description"`
-	PostQuantum bool   `json:"post_quantum"`
-	Fingerprint string `json:"peer_cert_fingerprint,omitempty"`
-	LatencyMS   int64  `json:"handshake_latency_ms"`
+	Address       string `json:"address"`
+	Version       string `json:"tls_version"`
+	CipherSuite   string `json:"cipher_suite"`
+	Group         string `json:"group"`
+	GroupID       uint16 `json:"group_id"`
+	GroupHex      string `json:"group_hex"`
+	Description   string `json:"group_description"`
+	PostQuantum   bool   `json:"post_quantum"`
+	Fingerprint   string `json:"peer_cert_fingerprint,omitempty"`
+	CertVerified  bool   `json:"certificate_verified"`
+	CertSignature string `json:"leaf_certificate_signature,omitempty"`
+	CertPublicKey string `json:"leaf_public_key,omitempty"`
+	LatencyMS     int64  `json:"handshake_latency_ms"`
 }
 
-func probeTLS(address string, timeout time.Duration, insecure, classicalOnly bool) (*probeResult, error) {
+func probeTLS(address string, timeout time.Duration, roots *x509.CertPool, insecure, classicalOnly bool) (*probeResult, error) {
 	d := net.Dialer{Timeout: timeout}
 	conn, err := d.Dial("tcp", address)
 	if err != nil {
@@ -107,7 +125,7 @@ func probeTLS(address string, timeout time.Duration, insecure, classicalOnly boo
 	defer conn.Close()
 
 	host, _, _ := net.SplitHostPort(address)
-	cfg := tlsq.ClientConfig(host, nil, insecure)
+	cfg := tlsq.ClientConfig(host, roots, insecure)
 	if classicalOnly {
 		// Deliberately WRONG configuration, for demonstration only:
 		// setting CurvePreferences overrides Go's defaults and removes the
@@ -124,18 +142,22 @@ func probeTLS(address string, timeout time.Duration, insecure, classicalOnly boo
 	cs := tc.ConnectionState()
 	group := tlsq.GroupInfo(cs.CurveID)
 	res := &probeResult{
-		Address:     address,
-		Version:     tlsq.VersionName(cs.Version),
-		CipherSuite: tls.CipherSuiteName(cs.CipherSuite),
-		Group:       group.Name,
-		GroupID:     uint16(group.ID),
-		GroupHex:    fmt.Sprintf("0x%04x", uint16(group.ID)),
-		Description: group.Description,
-		PostQuantum: group.PostQuantum,
-		LatencyMS:   latency.Milliseconds(),
+		Address:      address,
+		Version:      tlsq.VersionName(cs.Version),
+		CipherSuite:  tls.CipherSuiteName(cs.CipherSuite),
+		Group:        group.Name,
+		GroupID:      uint16(group.ID),
+		GroupHex:     fmt.Sprintf("0x%04x", uint16(group.ID)),
+		Description:  group.Description,
+		PostQuantum:  group.PostQuantum,
+		LatencyMS:    latency.Milliseconds(),
+		CertVerified: len(cs.VerifiedChains) > 0,
 	}
 	if len(cs.PeerCertificates) > 0 {
-		res.Fingerprint = tlsq.FingerprintSHA256(cs.PeerCertificates[0].Raw)
+		leaf := cs.PeerCertificates[0]
+		res.Fingerprint = tlsq.FingerprintSHA256(leaf.Raw)
+		res.CertSignature = leaf.SignatureAlgorithm.String()
+		res.CertPublicKey = leaf.PublicKeyAlgorithm.String()
 	}
 	return res, nil
 }
@@ -158,10 +180,17 @@ func printProbeResult(address string, r *probeResult) {
 	fmt.Printf("  Post-quantum:      %t\n", r.PostQuantum)
 	if r.Fingerprint != "" {
 		fmt.Printf("  Cert fingerprint:  %s\n", r.Fingerprint)
+		fmt.Printf("  Leaf signature:    %s\n", r.CertSignature)
+		fmt.Printf("  Leaf public key:   %s\n", r.CertPublicKey)
+		fmt.Printf("  Cert verified:     %t\n", r.CertVerified)
 	}
 	fmt.Printf("  Handshake:         %d ms\n", r.LatencyMS)
 	if r.PostQuantum {
-		fmt.Println("  → this connection is secure against 'harvest now, decrypt later' attacks")
+		if r.CertVerified {
+			fmt.Println("  → verified peer identity and PQ key exchange protect this TLS connection")
+		} else {
+			fmt.Println("  → PQ key exchange negotiated; peer certificate was not verified")
+		}
 	} else if r.Version == "TLS 1.3" {
 		fmt.Println("  → TLS 1.3 but classical key exchange: the server or client disabled the PQ groups.")
 		fmt.Println("    Server-side fix: leave tls.Config.CurvePreferences unset (see `gopq tlsconfig`).")
@@ -214,4 +243,5 @@ func init() {
 	checkCmd.Flags().BoolVar(&checkRequirePQ, "require-pq", false, "exit 2 if no post-quantum group was negotiated")
 	checkCmd.Flags().DurationVar(&checkTimeout, "timeout", 8*time.Second, "network timeout")
 	checkCmd.Flags().BoolVar(&checkJSON, "json", false, "machine-readable JSON output")
+	checkCmd.Flags().StringVar(&checkCAFile, "ca-file", "", "PEM CA certificate to verify the server (replaces system roots)")
 }

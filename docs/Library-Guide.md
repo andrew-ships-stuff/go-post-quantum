@@ -17,7 +17,7 @@ github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
 | **`lib/restapi`** | Ready REST scaffold: PQ headers + logging, `/pqinfo`, ML-DSA-signed `/echo`, `/.well-known/pq-policy`, signature verification helper |
 | **`lib/grpcpq`** | gRPC building blocks: PQ TLS creds, per-RPC PQ-info interceptors, ML-DSA request-auth interceptors (server+client), replay/skew protection, reference `Greeter` service |
 | **`lib/aws/awsx`** | Local-only AWS SDK v2 config with fake credentials, endpoint guard, and TLS transport reporting |
-| **`lib/aws/{s3,kms,secretsmanager,dynamodb}`** | Small service wrappers used by the standalone Floci examples |
+| **`lib/aws/{s3,kms,secretsmanager,dynamodb,eventing}`** | Small service wrappers used by the standalone Floci examples |
 | **`lib/gcp/gcs`** | Official Cloud Storage SDK client restricted to a local HTTP emulator, with a bucket and object round trip |
 | **`lib/azure/blob`** | Official Azure Blob SDK client restricted to local Azurite, with a container and blob round trip |
 | **`lib/oqsx`** | Optional cgo/liboqs KEM helpers under the `liboqs` build tag |
@@ -196,7 +196,7 @@ fmt.Print(conn.Info().String())  // full handshake transcript for logs
   (sends a close-notify record).
 - Trust constructors: `TrustKeys(pubs...)`, `TrustFromFiles(paths...)`, `TrustFromGlob(pattern)`
   (explicit allowlist — recommended), `TrustTOFU(path)` (SSH-style pinning,
-  JSON pin file written atomically). Helpers: `LoadIdentity`,
+  JSON pin file written atomically, one peer per file). Helpers: `LoadIdentity`,
   `LoadOrCreateIdentity`, `SaveKeyPair`, `IsPrivateKeyPEM`, `DefaultLogger`.
 
 ## `lib/restapi` — ready REST scaffold
@@ -273,12 +273,16 @@ environment endpoint overrides. `awsx.NewHTTPClient(report)` reports the
 negotiated TLS group for HTTPS responses — and explicitly reports
 `HTTP: no TLS or PQ transport` for plain HTTP, which is what Floci serves.
 
-`lib/aws/{s3,kms,secretsmanager,dynamodb}` wrap SDK v2 operations for the
+`lib/aws/{s3,kms,secretsmanager,dynamodb,eventing}` wrap SDK v2 operations for the
 standalone examples. Run them against a local Floci emulator:
 
 ```sh
 AWS_ENDPOINT_URL=http://127.0.0.1:4566 go run ./examples/aws/s3
+AWS_ENDPOINT_URL=http://127.0.0.1:4566 go run ./examples/aws/eventing
 ```
+
+`eventing.Fanout` demonstrates a topic subscription, a scoped SQS queue
+policy, raw message delivery, receipt handling, and local resource cleanup.
 
 Floci's HTTP endpoint cannot demonstrate PQ TLS — these examples show SDK
 plumbing, not transport security. See [Docker Examples](Docker-Examples.md).
@@ -320,12 +324,13 @@ See `lib/pqchan` above, `examples/s2s/{orders,warehouse}`,
 |---|---|---|
 | TLS key exchange | X25519MLKEM768 hybrid (auto-negotiated) | ✓ hybrid |
 | TLS record protection | AES-GCM / ChaCha20-Poly1305 | ✓ (symmetric KEM-resistant) |
-| TLS certificate signature | ECDSA P-256 | ✗ classical — X.509 has no ML-DSA certs yet |
+| TLS certificate signature | ECDSA P-256 by default; optional ML-DSA-65 X.509 | classical default; PQ signature with explicit ML-DSA certificate |
 | REST response signatures | ML-DSA-65 | ✓ |
 | gRPC request auth | ML-DSA-65 signatures in metadata | ✓ |
 | `pqchan` handshake | ML-KEM-768 + X25519 + ML-DSA mutual auth | ✓ |
 | `pqchan` records | AES-256-GCM, sequence-bound | ✓ |
 
-The classical certificate signature is deliberate and documented on
-[Security Notes](Security-Notes.md): session quantum-safety comes from the key
-exchange, not the cert signature.
+Go 1.27's `crypto/x509` and `crypto/tls` support ML-DSA certificates in TLS
+1.3; see [Certificate Signing](Certificate-Signing.md). Key exchange and
+certificate signature must each be verified. The default self-signed demo
+certificate remains ECDSA for interoperability.

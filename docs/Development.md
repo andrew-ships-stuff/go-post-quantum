@@ -25,7 +25,8 @@ treat `pqchan` framing, transcript binding, key separation, identity trust,
 nonce and sequence handling as security-sensitive (add a focused regression
 test for changes); never enlarge a wire field without checking its encoded
 limit; keep TLS curve preferences unset; distinguish PQ key exchange, PQ
-signatures, and classical X.509 identity in code, logs, and docs.
+signatures, and X.509 certificate identity (ECDSA default or optional ML-DSA)
+in code, logs, and docs.
 
 ## Development loop
 
@@ -72,6 +73,7 @@ CI additionally runs `go test -race ./lib/...` on Linux.
 | `make nginx-test` | nginx hybrid TLS + verified HTTPS upstream + PQ check |
 | `make peer-test` | Two pqchan peers |
 | `make mysql-test` / `make mysql-inventory` / `make mysql-sign-test` | MySQL PQC demos (see [Docker Examples](Docker-Examples.md)) |
+| `make mldsa-tls-test` | Go-to-Go TLS with an ML-DSA-65 certificate and verified PQ group |
 | `make aws-up` / `make aws-test` / `make aws-down` | Floci + local AWS SDK examples |
 | `make gcp-up` / `make gcp-test` / `make gcp-down` | Local Cloud Storage SDK example |
 | `make azure-up` / `make azure-test` / `make azure-down` | Local Azure Blob SDK example |
@@ -103,7 +105,7 @@ manual dispatch; `permissions: {}` at top level, read-only per job):
 - **Test** — matrix over ubuntu/macos/windows (`go test ./... -count=1`);
   `-race ./lib/...` on Linux
 - **Docker integration** — `make docker-setup`, `docker-test`, `nginx-test`,
-  `peer-test`, `mysql-test mysql-inventory`, `mysql-sign-test`, `aws-test`,
+  `peer-test`, `mysql-test mysql-inventory`, `mysql-sign-test`, `mldsa-tls-test`, `aws-test`,
   `gcp-test`, `azure-test`, then `docker-down aws-down gcp-down azure-down`
   (always, if checkout succeeded)
 - **liboqs** — `make docker-liboqs`

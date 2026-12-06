@@ -79,6 +79,8 @@ jobs:
         run: make mysql-test mysql-inventory
       - name: MySQL ML-DSA certificates
         run: make mysql-sign-test
+      - name: Go ML-DSA certificate and hybrid TLS
+        run: make mldsa-tls-test
       - name: Local AWS SDK examples
         run: make aws-test
       - name: Local GCP Cloud Storage SDK example

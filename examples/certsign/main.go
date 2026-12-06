@@ -1,5 +1,5 @@
-// Command certsign-demo issues a local classical X.509 server certificate.
-// The certificate is for TLS identity; the negotiated group determines PQ KEX.
+// Command certsign-demo issues a local ECDSA or ML-DSA-65 X.509 server certificate.
+// Certificate signatures and negotiated TLS key exchange are distinct properties.
 package main
 
 import (
@@ -19,16 +19,31 @@ import (
 func main() {
 	dir := flag.String("dir", "certs/signed-demo", "output directory (keep private)")
 	dns := flag.String("dns", "demo-gopq.gopq-demo.svc", "Kubernetes Service DNS SAN")
+	algorithm := flag.String("algorithm", "ecdsa", "certificate signature: ecdsa or mldsa65")
 	flag.Parse()
 	if err := os.MkdirAll(*dir, 0o700); err != nil {
 		log.Fatal(err)
 	}
-	caCert, caKey, err := tlsq.CreateDemoCA(365 * 24 * time.Hour)
+	var caCert, caKey, serverCert, serverKey []byte
+	var err error
+	switch *algorithm {
+	case "ecdsa":
+		caCert, caKey, err = tlsq.CreateDemoCA(365 * 24 * time.Hour)
+	case "mldsa65":
+		caCert, caKey, err = tlsq.CreateMLDSACA(365 * 24 * time.Hour)
+	default:
+		log.Fatalf("unsupported algorithm %q (want ecdsa or mldsa65)", *algorithm)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
-	serverCert, serverKey, err := tlsq.SignServerCertificate(caCert, caKey,
-		[]string{*dns, "localhost"}, []net.IP{net.ParseIP("127.0.0.1")}, 90*24*time.Hour)
+	if *algorithm == "mldsa65" {
+		serverCert, serverKey, err = tlsq.SignMLDSAServerCertificate(caCert, caKey,
+			[]string{*dns, "localhost"}, []net.IP{net.ParseIP("127.0.0.1")}, 90*24*time.Hour)
+	} else {
+		serverCert, serverKey, err = tlsq.SignServerCertificate(caCert, caKey,
+			[]string{*dns, "localhost"}, []net.IP{net.ParseIP("127.0.0.1")}, 90*24*time.Hour)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -53,5 +68,5 @@ func main() {
 	}
 	fmt.Printf("signed server certificate for %s; verified against local CA\n", *dns)
 	fmt.Printf("files: %s/{ca.crt,ca.key,server.crt,server.key}\n", *dir)
-	fmt.Println("TLS identity: ECDSA P-256 X.509; PQ key exchange must be verified per connection")
+	fmt.Printf("TLS certificate: %s, public key %s; PQ key exchange must be verified per connection\n", leaf.SignatureAlgorithm, leaf.PublicKeyAlgorithm)
 }
