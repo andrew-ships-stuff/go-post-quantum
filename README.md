@@ -1,0 +1,548 @@
+<p align="center">
+  <img src="assets/go-post-quantum-logo.png" alt="go-post-quantum — post-quantum cryptography for Go services" width="520">
+</p>
+
+# go-post-quantum
+
+**The one-stop toolkit for preparing Go services for the post-quantum era.**
+
+A `pq` cobra CLI, an importable `lib/` package suite, and three runnable service patterns —
+**REST**, **gRPC**, and **service-to-service channels** — secured with NIST-standardized
+post-quantum cryptography built **purely on the Go standard library**:
+
+| Primitive | Standard | Where it's used here |
+|---|---|---|
+| **ML-KEM-768/1024** (Kyber) | FIPS 203, `crypto/mlkem` | TLS hybrid key exchange; `pqchan` key establishment |
+| **ML-DSA-44/65/87** (Dilithium) | FIPS 204, `crypto/mldsa` | Response signing, gRPC request auth, `pqchan` mutual auth |
+| **X25519MLKEM768** | IANA group `0x11ec`, `crypto/tls` | Quantum-safe TLS, negotiated automatically (Go 1.24+) |
+| **AES-256-GCM + HKDF-SHA256** | RFC 5116 / RFC 5869 | `pqchan` record protection, channel-key derivation |
+
+No cgo. No third-party crypto. One static binary.
+
+---
+
+## Contents
+
+- [Why post-quantum, and why now](#why-post-quantum-and-why-now)
+- [Requirements](#requirements)
+- [Building](#building)
+- [60-second tour](#60-second-tour)
+- [CLI catalog (`pq`)](#cli-catalog-pq)
+- [Building your own services](#building-your-own-services)
+- [Library guide (`lib/`)](#library-guide-lib)
+- [Security notes & caveats](#security-notes--caveats)
+- [Repository layout & development](#repository-layout--development)
+- [References](#references)
+
+---
+
+## Why post-quantum, and why now
+
+Two threats make "we'll fix it when quantum computers arrive" a bad plan:
+
+1. **Shor's algorithm** breaks every classical key-exchange and signature scheme in use
+   today (RSA, Diffie-Hellman, ECDH/X25519, ECDSA, Ed25519) on a sufficiently large
+   quantum computer.
+2. **Harvest-now, decrypt-later**: traffic encrypted *today* with classical key exchange
+   can be recorded and decrypted *later*. Anything with a long confidentiality horizon
+   (credentials, health records, source code, service meshes) is already exposed.
+
+NIST finalized the replacements in 2024: **ML-KEM** (FIPS 203, formerly Kyber) for key
+encapsulation and **ML-DSA** (FIPS 204, formerly Dilithium) for signatures. The
+conservative, standards-track deployment pattern is the **hybrid**: run the post-quantum
+mechanism *together with* a classical one so the connection stays secure even if either
+component is later broken. That is exactly what TLS 1.3's `X25519MLKEM768` group is.
+
+### Post-quantum support in Go, version by version
+
+| Go | What landed |
+|---|---|
+| **1.23** | Experimental `X25519Kyber768Draft00` hybrid curve (`0x6399`) — the era of Gil Adda's article *[Post Quantum Cryptography Web Server in Go 1.23](https://medium.com/cyberark-blog/post-quantum-cryptography-web-server-in-go-1-23-6b95a97b7b5d)* and the [hub-adda/golang-pqc-examples](https://github.com/hub-adda/golang-pqc-examples) repo |
+| **1.24** | Finalized `X25519MLKEM768` (`0x11ec`), **enabled by default** for TLS 1.3; `crypto/mlkem` (FIPS 203) |
+| **1.27** | `crypto/mldsa` (FIPS 204 signatures); **public `tls.ConnectionState.CurveID`** — the article's reflection hack (`testingOnlyCurveID`) is obsolete; standalone `MLKEM1024` group |
+
+> **The golden rule of quantum-safe Go TLS: never set `tls.Config.CurvePreferences`.**
+> When it's `nil`, Go's default group list includes the post-quantum hybrid. An explicit
+> list of classical curves silently disables post-quantum key exchange. `pq tlsconfig`
+> prints the full guide; `pq check --classical` demonstrates the failure mode live.
+
+---
+
+## Requirements
+
+| Tool | Version | Notes |
+|---|---|---|
+| Go | **1.27.4+** | `go.mod` pins `go 1.27.4`; `GOTOOLCHAIN=auto` fetches newer/older toolchains automatically |
+| git | 2.30+ | any modern git works; used for clones and (optionally) commits |
+| Docker | any recent | optional — only for container packaging |
+| protoc + plugins | optional | only to regenerate `gen/greeter/v1` from `proto/` |
+
+---
+
+## Building
+
+```sh
+git clone https://github.com/andrew-ships-stuff/go-post-quantum
+cd go-post-quantum
+
+go build -o bin/pq .        # the CLI
+./bin/pq version            # sanity check
+
+go test ./...               # library test suite
+go vet ./... && gofmt -l .  # hygiene (both should be clean/empty)
+```
+
+Run without building: `go run . <command> …` everywhere below.
+
+Regenerate gRPC stubs after editing `proto/` (requires plugins on `PATH`):
+
+```sh
+go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+PATH="$(go env GOPATH)/bin:$PATH" protoc --proto_path=proto \
+  --go_out=. --go_opt=module=github.com/andrew-ships-stuff/go-post-quantum \
+  --go-grpc_out=. --go-grpc_opt=module=github.com/andrew-ships-stuff/go-post-quantum \
+  proto/greeter/v1/greeter.proto
+```
+
+---
+
+## 60-second tour
+
+```sh
+# 1. What does this toolchain give me?
+./bin/pq version
+
+# 2. Generate post-quantum key material (ML-KEM + ML-DSA, PEM files)
+./bin/pq keys gen --dir keys --name demo
+
+# 3. Watch a full post-quantum handshake inside one process
+./bin/pq s2s demo
+
+# 4. Serve a quantum-safe REST API and inspect the negotiated group
+./bin/pq rest serve --addr :8443 &
+./bin/pq check localhost:8443 --insecure
+./bin/pq rest call --url https://localhost:8443/pqinfo --insecure
+
+# 5. Serve quantum-safe gRPC and call it
+./bin/pq grpc serve --addr :9443 &
+./bin/pq grpc call --addr localhost:9443 --name Ada
+
+# 6. Probe the real world: is *this* site post-quantum?
+./bin/pq check cloudflare.com
+
+# 7. What does post-quantum cost on this machine?
+./bin/pq bench --quick
+```
+
+---
+
+## CLI catalog (`pq`)
+
+Every command below is implemented in `cmd/` on top of the `lib/` packages — the CLI is
+a thin, documented surface over the library.
+
+```
+pq
+├── keys      gen | inspect        post-quantum key material (PEM)
+├── kem       demo | hybrid        ML-KEM round trip; hybrid X25519MLKEM768 exchange
+├── sig       demo | paramsets     ML-DSA sign/verify; parameter-set sizes
+├── check     TARGET               probe any TLS server's key exchange group
+├── tlsconfig                      print the quantum-safe TLS configuration guide
+├── bench                          PQ vs classical throughput on this machine
+├── rest      serve | call         quantum-safe REST API
+├── grpc      serve | call         quantum-safe gRPC (+ ML-DSA request auth)
+├── s2s       demo | serve | call  service-to-service PQ channel (pqchan)
+└── version                        toolchain + PQC support summary
+```
+
+### `pq version`
+
+```
+pq 0.1.0
+go go1.27.4 (darwin/arm64)
+
+Post-quantum support in this Go toolchain:
+  crypto/mlkem  ML-KEM-768/1024 (FIPS 203)     ✓ stdlib
+  crypto/mldsa  ML-DSA-44/65/87 (FIPS 204)     ✓ stdlib (Go 1.27+)
+  crypto/tls    X25519MLKEM768 hybrid group    ✓ automatic (Go 1.24+)
+  crypto/tls    MLKEM1024 standalone group     ✓ (Go 1.27+)
+  crypto/hpke   HPKE (RFC 9180)                ✓ stdlib
+```
+
+### `pq keys` — post-quantum key material
+
+| Subcommand | Flags | Purpose |
+|---|---|---|
+| `gen` | `--dir keys` `--name service` `--kem 768\|1024` `--sig 44\|65\|87` `--if-missing` | Write `<name>.kem.{key,pub}` (ML-KEM) and `<name>.sig.{key,pub}` (ML-DSA) |
+| `inspect` | `FILE…` | Identify a PEM: type, sizes, fingerprint |
+
+```
+$ ./bin/pq keys gen --dir keys --name demo
+Generated demo key material in keys:
+
+  KEM  (key encapsulation)  ML-KEM-768
+    private: keys/demo.kem.key  (secret, 64-byte seed)
+    public:  keys/demo.kem.pub  (1184 bytes)
+  SIG  (digital signature)  ML-DSA-65
+    private: keys/demo.sig.key  (secret, 32-byte seed)
+    public:  keys/demo.sig.pub  (1952 bytes)
+    fingerprint: sha256:76:f1:c9:12:…:b2:63
+
+Treat *.key files like passwords. Share only *.pub files.
+```
+
+`keys/` and `certs/` are gitignored — runtime secret material is never committed.
+
+### `pq kem` — key encapsulation
+
+`pq kem demo [--set 768|1024]` walks the three FIPS 203 steps (KeyGen → Encaps → Decaps):
+
+```
+2. Encapsulate (sender side)
+   ciphertext:                   1088 bytes  17fc84e7b98ca551efe3fd7c8bdfa5bc…
+   shared secret:                32 bytes  a994a637b74cbf2194e1fb86c27fb46d…
+3. Decapsulate (receiver side)
+   recovered shared secret:      32 bytes  a994a637b74cbf2194e1fb86c27fb46d…
+✓ shared secrets match — a symmetric key (e.g. AES-256-GCM) can now
+  be derived from this secret via HKDF and used to protect traffic.
+Sizes: public=1184  ciphertext=1088  shared=32
+```
+
+`pq kem hybrid` runs the **exact construction TLS uses for X25519MLKEM768**
+(`lib/hybrid`): the initiator posts X25519 + ML-KEM-768 public keys, the responder
+encapsulates and replies with an ephemeral X25519 key share + ciphertext, and both sides
+derive the same 64-byte hybrid secret (`X25519 secret || ML-KEM secret`) — then expand it
+to direction-separated AES-256-GCM channel keys via HKDF.
+
+### `pq sig` — post-quantum signatures
+
+`pq sig demo [--set 44|65|87] [--message …] [--context …]` signs, verifies, then proves
+the signature rejects a tampered message **and** a wrong signing context (ML-DSA context
+binding, via `mldsa.Options.Context`):
+
+```
+3. Verify
+   ✓ signature valid
+   ✓ tampered message rejected
+   ✓ signature bound to its context (wrong context rejected)
+Sizes: public=1952 signature=3309 (compare: Ed25519 public=32 signature=64)
+```
+
+`pq sig paramsets` prints the FIPS 204 table (44/65/87 → sizes, NIST levels).
+
+### `pq check` — probe any TLS server
+
+```
+pq check TARGET [--insecure] [--classical] [--require-pq] [--timeout 8s] [--json]
+```
+
+`TARGET` is a URL (`https://host[:port]`), `host`, or `host:port` (default 443). It dials
+with Go's **quantum-safe defaults** and reports what was negotiated; `--classical` dials a
+second time with an explicitly classical `CurvePreferences` list to demonstrate the
+fallback story; `--require-pq` exits 2 when no PQ group was negotiated (CI-friendly).
+
+```
+$ ./bin/pq check cloudflare.com
+cloudflare.com:443
+  TLS version:       TLS 1.3
+  Cipher suite:      TLS_AES_128_GCM_SHA256
+  Key exchange:      X25519MLKEM768 (0x11ec, 4588) ✓
+  Construction:      hybrid X25519 ECDH + ML-KEM-768 (FIPS 203)
+  Post-quantum:      true
+  Handshake:         52 ms
+  → this connection is secure against 'harvest now, decrypt later' attacks
+```
+
+### `pq tlsconfig`
+
+Prints the full configuration guide: the golden rule, correct/strict/wrong configs, the
+Go-version timeline, kill switches (`GODEBUG=tlsmlkem=0`, `GODEBUG=tlssecpmlkem=0`), and
+the known group-ID table (including the historical `0x6399` draft curve).
+
+### `pq bench` — what does PQ cost?
+
+`[--quick] [--iters N]`. Single-threaded ops/sec for ML-KEM (keygen/encaps/decaps),
+ML-DSA (sign/verify), X25519, Ed25519, RSA-2048, plus an end-to-end **TLS 1.3 handshake
+over loopback with X25519MLKEM768 verified per iteration** (apple silicon, `--quick`):
+
+```
+ALGORITHM      OPERATION                   OPS/SEC       PER-OP   ITERATIONS
+ML-KEM-768     keygen                        21583         46µs          500
+ML-KEM-768     encaps                        44152         23µs         2000
+ML-KEM-768     decaps                        32448         31µs         2000
+ML-DSA-65      sign                           4581        218µs          500
+ML-DSA-65      verify                        13258         75µs         2000
+X25519         keygen+DH                     15942         63µs         2000
+Ed25519        sign                          88701         11µs         2000
+RSA-2048       sign                           1574        635µs          251
+TLS1.3+PQ      handshake (loopback)           2585        387µs          126
+```
+
+Read it this way: a PQ-capable TLS handshake costs **sub-millisecond** here; the ML-KEM
+keygen you pay is on the *client* side per connection, while servers only encapsulate
+(cheap).
+
+### `pq rest` — quantum-safe REST API
+
+| Subcommand | Flags |
+|---|---|
+| `serve` | `--addr :8443` `--cert-dir certs` `--strict-tls13` `--no-sign` |
+| `call` | `--url https://localhost:8443/pqinfo` `--insecure` `--message MSG` (POSTs to `/echo`) |
+
+`serve` bootstraps a self-signed cert and an ML-DSA-65 identity into `--cert-dir`, then
+serves `lib/restapi`: `/`, `/pqinfo`, `/echo` (ML-DSA-signed), `/healthz`,
+`/.well-known/pq-policy`. Every response carries `X-PQ-Group`, `X-PQ-Post-Quantum`,
+`X-PQ-Cipher-Suite` headers and per-request server logs of the negotiated group.
+
+```
+$ ./bin/pq rest call --url https://localhost:8443/pqinfo --insecure
+— connection to localhost:8443 —
+  negotiated group:   X25519MLKEM768 (0x11ec (4588))
+  post-quantum:       true
+  cipher suite:       TLS_AES_128_GCM_SHA256
+```
+
+`--message` round-trips through `/echo`, verifies the server's **ML-DSA signature**
+against the key it presents, and prints the verification result:
+
+```
+✓ ML-DSA signature verified (ML-DSA-65 (FIPS 204))
+  signing key fingerprint: sha256:7f:ed:d3:20:…:8e:cc
+```
+
+### `pq grpc` — quantum-safe gRPC
+
+| Subcommand | Flags |
+|---|---|
+| `serve` | `--addr :9443` `--cert-dir certs` `--auth` `--trusted-keys DIR` `--trust-any` |
+| `call` | `--addr localhost:9443` `--name Ada` `--stream` `--auth` `--cert-dir certs` |
+
+Two independent PQ protections (see `lib/grpcpq`):
+
+1. **Transport**: gRPC over TLS 1.3 — grpc-go uses `crypto/tls` under the hood, so
+   `X25519MLKEM768` is negotiated automatically. Per-RPC interceptors extract the
+   negotiated group from the connection state and return it inside every reply.
+2. **Application auth (`--auth`)**: callers sign `timestamp‖nonce‖method` with an
+   ML-DSA identity and send it in `x-pq-*` metadata; servers verify against an allowlist
+   (`--trusted-keys`, a directory of `*.pub` PEMs) or, in loud demo mode, `--trust-any`.
+   Clock-skew and replay (nonce) checks included.
+
+```
+$ ./bin/pq grpc call --addr localhost:9443 --name Ada
+reply: Hello, Ada! This greeting crossed a post-quantum secured channel.
+  key exchange:  X25519MLKEM768 (0x11ec) ✓
+  cipher suite:  TLS_AES_128_GCM_SHA256
+  TLS version:   TLS 1.3
+  post-quantum:  true
+```
+
+```
+$ # server running with --auth --trust-any; a client without --auth is rejected:
+error: rpc error: code = Unknown desc = grpcpq: missing x-pq-signature metadata (client not using ML-DSA auth?)
+```
+
+> **grpc-go gotcha discovered the hard way (see PLAN.md §6.11):** on grpc-go v1.85 the
+> *deprecated* `grpc.UnaryInterceptor` / `grpc.StreamInterceptor` server options stall
+> unary RPCs (headers sent, request body never dispatched → `DeadlineExceeded`) when
+> hand-composed chains are involved. This repo uses the modern
+> `grpc.ChainUnaryInterceptor` / `grpc.ChainStreamInterceptor` /
+> `grpc.WithChain*Interceptor` APIs exclusively. If you ever see "HEADERS but no DATA",
+> check for deprecated interceptor options first.
+
+### `pq s2s` — service-to-service post-quantum channels
+
+| Subcommand | Flags |
+|---|---|
+| `demo` | — (both endpoints in one process, zero setup) |
+| `serve` | `--addr :7443` `--name service` `--keys-dir keys` `--trust-mode tofu\|keys` |
+| `call` | `--addr localhost:7443` + same identity/trust flags + `--message` `--count N` |
+
+`demo` is the fastest way to see the whole protocol work:
+
+```
+=== client handshake ===
+pqchan handshake (client side)
+  protocol:        v1
+  key exchange:    hybrid X25519 ECDH + ML-KEM-768 (FIPS 203)
+  identity:        ML-DSA-65, context "go-post-quantum/pqchan/v1/hello"
+  transcript:      SHA-256 09c6e7c2d8b4ea92…78cb39
+  channel keys:    AES-256-GCM (HKDF-SHA256, direction-separated)
+  peer identity:   sha256:b2:a9:ed:79:…:44:0c
+  handshake size:  12902 bytes on wire
+
+✓ transcript hashes match: 09c6e7c2d8b4ea92…78cb39
+  "processed: invoice-42" → "processed: invoice-42" (by warehouse-demo)
+  …
+```
+
+`serve`/`call` run the same channel **across processes** with on-disk ML-DSA identities
+(generated on first use) and either TOFU pinning (`--trust-mode tofu`, SSH-style pin file)
+or an explicit allowlist (`--trust-mode keys`).
+
+---
+
+## Building your own services
+
+The CLI is a demo surface; **the product is the `lib/` packages**. Three patterns:
+
+### 1. REST API — quantum-safe TLS + PQ-signed responses
+
+```go
+import (
+    "github.com/andrew-ships-stuff/go-post-quantum/lib/restapi"
+    "github.com/andrew-ships-stuff/go-post-quantum/lib/tlsq"
+)
+
+certFile, keyFile, _, _ := tlsq.EnsureCertFiles("certs",
+    []string{"localhost"}, []string{"127.0.0.1"}, 90*24*time.Hour)
+cert, _ := tlsq.LoadCert(certFile, keyFile)
+
+srv, _ := restapi.NewServer(restapi.Options{
+    Addr:     ":8443",
+    Cert:     cert,          // TLS 1.3 clients get X25519MLKEM768 automatically
+    Identity: kp,            // *pqsig.KeyPair → ML-DSA-signed /echo (optional)
+})
+log.Fatal(srv.ListenAndServe())
+```
+
+### 2. gRPC service — PQ transport + ML-DSA request authentication
+
+```go
+import (
+    "github.com/andrew-ships-stuff/go-post-quantum/lib/grpcpq"
+    "google.golang.org/grpc"
+)
+
+creds, _ := grpcpq.ServerTransportSecurity(cert)
+srv := grpc.NewServer(
+    grpc.Creds(creds),
+    grpc.ChainUnaryInterceptor(          // modern API — see gotcha above
+        grpcpq.PQInfoUnaryInterceptor(), // records negotiated group per RPC
+        grpcpq.MLDSAAuthUnaryInterceptor(grpcpq.AuthOptions{
+            Trusted: trustedKeys,        // []pqsig.PublicKey allowlist
+        }),
+    ),
+    grpc.ChainStreamInterceptor(grpcpq.PQInfoStreamInterceptor()),
+)
+grpcpq.RegisterGreeter(srv, grpcpq.NewGreeterServer(logger))
+```
+
+Clients attach identity with `grpc.WithChainUnaryInterceptor(grpcpq.MLDSAAuthUnaryClientInterceptor(kp))`,
+and read the negotiated group server-side via `grpcpq.PQInfoFromContext(ctx)`.
+
+### 3. Service-to-service — the `pqchan` channel
+
+```go
+import "github.com/andrew-ships-stuff/go-post-quantum/lib/pqchan"
+
+conn, err := pqchan.Dial(ctx, "warehouse:7443", pqchan.Options{
+    Identity: clientKeyPair,                 // ML-DSA-65 identity
+    Trust:    pqchan.TrustFromFiles("keys/warehouse.sig.pub"), // or TrustTOFU(path)
+})
+conn.Send(Task{ID: 1, Payload: "invoice-42"})
+var result Result
+conn.Recv(&result)
+fmt.Print(conn.Info().String())  // full handshake transcript for logs
+```
+
+### What is post-quantum where?
+
+| Layer | Mechanism | PQ? |
+|---|---|---|
+| TLS key exchange | X25519MLKEM768 hybrid (auto-negotiated) | ✓ hybrid |
+| TLS record protection | AES-GCM / ChaCha20-Poly1305 | ✓ (symmetric KEM-resistant) |
+| TLS certificate signature | ECDSA P-256 | ✗ classical — X.509 has no ML-DSA certs yet |
+| REST response signatures | ML-DSA-65 | ✓ |
+| gRPC request auth | ML-DSA-65 signatures in metadata | ✓ |
+| `pqchan` handshake | ML-KEM-768 + X25519 + ML-DSA mutual auth | ✓ |
+| `pqchan` records | AES-256-GCM, sequence-bound | ✓ |
+
+---
+
+## Library guide (`lib/`)
+
+Import any package directly:
+`github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>`.
+
+| Package | What it gives you |
+|---|---|
+| **`lib/tlsq`** | Quantum-safe `tls.Config` builders (`ServerConfig`, `StrictServerConfig`, `ClientConfig` — CurvePreferences *never* set), connection inspection (`Inspect`, `InspectHTTP`, group naming incl. the historical `0x6399`), self-signed cert bootstrap (`SelfSigned`, `EnsureCertFiles`), fingerprints |
+| **`lib/mlkemx`** | Ergonomic ML-KEM (FIPS 203): parameter sets, key generation, encaps/decaps, PEM serialization, sizes |
+| **`lib/pqsig`** | Ergonomic ML-DSA (FIPS 204): sets, key pairs from seeds, context-bound sign/verify, PEM, fingerprints |
+| **`lib/hybrid`** | The X25519MLKEM768 construction as an explicit, inspectable API (Initiator/Responder/KeyShare + HKDF channel keys) — for understanding or building custom protocols |
+| **`lib/pqchan`** | The service-to-service PQ channel: mutual ML-DSA auth, hybrid ML-KEM+X25519 handshake, HKDF key schedule, AES-GCM records with sequence binding, explicit/TOFU trust, `Conn.Send/Recv` JSON messaging |
+| **`lib/restapi`** | Ready REST scaffold: PQ headers + logging, `/pqinfo`, ML-DSA-signed `/echo`, `/.well-known/pq-policy`, signature verification helper |
+| **`lib/grpcpq`** | gRPC building blocks: PQ TLS creds, per-RPC PQ-info interceptors, ML-DSA request-auth interceptors (server+client), replay/skew protection, reference `Greeter` service |
+
+Quick taste:
+
+```go
+// Post-quantum key encapsulation in three lines:
+kp, _ := mlkemx.Generate(mlkemx.Set768)
+shared, ct := kp.Public().Encapsulate()
+mine, _ := kp.Decapsulate(ct)          // == shared
+
+// Post-quantum signatures with context binding:
+sig, _ := kp2.Sign(msg, "my-protocol/v1")
+err := kp2.Public().Verify(msg, sig, "my-protocol/v1")
+```
+
+---
+
+## Security notes & caveats
+
+- **Hybrids are deliberate.** Pure post-quantum key exchange is standardized but young;
+  the hybrid keeps classical security if ML-KEM ever breaks, and post-quantum security if
+  X25519 ever breaks. Same reasoning for signatures where both are used together.
+- **Certificates stay classical** (ECDSA P-256 here). Go's `crypto/x509` cannot carry
+  ML-DSA certificates yet; session quantum-safety comes from the key exchange, not the
+  cert signature. Fully PQ PKI today requires non-stdlib stacks (e.g. OQS OpenSSL builds).
+- **`pqchan` is educational-grade by design.** It is a faithful, test-covered protocol
+  (see `lib/pqchan` tests: handshake, replay, tamper, trust rejection), but production
+  service-to-service security should still prefer mTLS/PQ-TLS or a service mesh. Use
+  `pqchan` where you need PQ *service identity* now, on stock Go.
+- **TOFU and `--trust-any` inherit SSH's first-use weaknesses.** Prefer explicit key
+  allowlists (`--trusted-keys`, `TrustFromFiles`) outside demos.
+- **Kill switches exist for debugging:** `GODEBUG=tlsmlkem=0` (disable hybrid),
+  `GODEBUG=tlssecpmlkem=0` (disable NIST-curve hybrids).
+- **Secret hygiene:** everything generated at runtime (`keys/`, `certs/`, `*.pem`,
+  `*.key`) is gitignored; private PEMs are written `0600`.
+
+---
+
+## Repository layout & development
+
+```
+cmd/            cobra CLI (thin layer over lib/)
+lib/            the importable product (see Library guide)
+gen/            protoc-generated gRPC stubs (committed)
+proto/          .proto sources (proto/greeter/v1/greeter.proto)
+assets/         repo logo (used above)
+```
+
+Development loop:
+
+```sh
+go build ./... && go vet ./... && go test ./... && gofmt -l .
+```
+
+Maintainers also keep a living handoff document (`PLAN.md` — design decisions, empirically
+verified stdlib API facts, and hard-won gotchas such as the grpc-go deprecated-interceptor
+stall documented in the gRPC section above) **out of the public repository**; it is
+gitignored by design.
+
+---
+
+## References
+
+- Gil Adda, *[Post Quantum Cryptography Web Server in Go 1.23](https://medium.com/cyberark-blog/post-quantum-cryptography-web-server-in-go-1-23-6b95a97b7b5d)* — CyberArk Engineering; and the companion repo [hub-adda/golang-pqc-examples](https://github.com/hub-adda/golang-pqc-examples)
+- NIST **FIPS 203** (ML-KEM) and **FIPS 204** (ML-DSA)
+- Cloudflare Research, *[Post-Quantum Cryptography for All](https://blog.cloudflare.com/post-quantum-encryption-for-all/)*
+- [open-quantum-safe/liboqs-go](https://github.com/open-quantum-safe/liboqs-go) — Go bindings to liboqs for algorithms beyond NIST (Falcon, SPHINCS+, Frodo, SIKE); optional integration path tracked in the maintainer docs
+- IANA TLS Parameters registry (group IDs `0x11eb`–`0x11ee`, historical `0x6399`)
+- Go proposal & docs: `crypto/tls` hybrid key exchange (`GODEBUG=tlsmlkem`), `crypto/mlkem`, `crypto/mldsa`
+
+## License
+
+[MIT](LICENSE) © 2026 Andrew Lien
