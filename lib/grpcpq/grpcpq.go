@@ -450,7 +450,9 @@ func MLDSAAuthStreamClientInterceptor(kp *pqsig.KeyPair) grpc.StreamClientInterc
 	}
 }
 
-// ChainInterceptors composes server unary interceptors left-to-right.
+// ChainInterceptors composes server unary interceptors left-to-right: the
+// first interceptor in the list runs first, and the last receives the final
+// handler.
 //
 // Deprecated: prefer grpc.ChainUnaryInterceptor / grpc.ChainStreamInterceptor,
 // which compose interceptors natively. (The deprecated grpc.UnaryInterceptor
@@ -462,8 +464,12 @@ func ChainInterceptors(is ...grpc.UnaryServerInterceptor) grpc.UnaryServerInterc
 		h := handler
 		for i := len(is) - 1; i >= 0; i-- {
 			interceptor := is[i]
+			// Capture the current tail so each wrapper calls the interceptor
+			// behind it. Referencing h directly made every wrapper call itself
+			// (infinite recursion) once the loop reassigned h.
+			next := h
 			h = func(ctx context.Context, req any) (any, error) {
-				return interceptor(ctx, req, info, h)
+				return interceptor(ctx, req, info, next)
 			}
 		}
 		return h(ctx, req)
