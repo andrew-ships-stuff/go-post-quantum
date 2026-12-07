@@ -11,9 +11,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Version is the CLI version, overridable at build time with
-// -ldflags "-X github.com/andrew-ships-stuff/go-post-quantum/cmd.Version=x.y.z".
-var Version = "0.1.0"
+// Version is the CLI version. Release builds inject it from the git tag via
+// -ldflags (scripts/release.sh and the Release workflow do this); untagged
+// development builds honestly report "dev". The git tag is the single source
+// of truth for the module's semver — never hardcode a released version here.
+var Version = "dev"
+
+// Commit and Date are build metadata injected at release time
+// (-X .../cmd.Commit=<short-sha> -X .../cmd.Date=<utc-timestamp>).
+var (
+	Commit = "none"
+	Date   = "unknown"
+)
 
 var rootCmd = &cobra.Command{
 	Use:   "gopq",
@@ -83,6 +92,7 @@ var versionCmd = &cobra.Command{
 	Short: "Show version and environment details",
 	Run: func(cmd *cobra.Command, args []string) {
 		fmt.Printf("gopq %s\n", Version)
+		fmt.Printf("commit %s, built %s\n", Commit, Date)
 		fmt.Printf("go %s (%s/%s)\n", runtime.Version(), runtime.GOOS, runtime.GOARCH)
 		fmt.Println()
 		fmt.Println("Post-quantum support in this Go toolchain:")

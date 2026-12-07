@@ -6,6 +6,7 @@
 
 [![CI](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/ci.yml)
 [![Security](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/security.yml/badge.svg)](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/security.yml)
+[![pkg.go.dev](https://pkg.go.dev/badge/github.com/andrew-ships-stuff/go-post-quantum.svg)](https://pkg.go.dev/github.com/andrew-ships-stuff/go-post-quantum)
 
 **The one-stop toolkit for preparing Go services for the post-quantum era.**
 
@@ -55,6 +56,14 @@ go vet ./... && gofmt -l .  # hygiene (both should be clean/empty)
 ```
 
 Run without building: `go run . <command> …` everywhere below.
+
+Or skip the clone entirely — `go install github.com/andrew-ships-stuff/go-post-quantum@latest`
+builds the CLI at the latest release. Prebuilt static binaries for macOS
+(arm64/amd64), Linux (amd64/arm64/armv7), and Windows (amd64/arm64) are
+attached to every [GitHub Release](https://github.com/andrew-ships-stuff/go-post-quantum/releases)
+with SHA-256 checksums; versions follow the [CHANGELOG](CHANGELOG.md) and the
+release procedure is documented in the
+[Development wiki](docs/Development.md).
 
 ## 60-second tour
 
