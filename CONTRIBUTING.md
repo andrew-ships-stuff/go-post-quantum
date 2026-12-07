@@ -44,7 +44,10 @@ to loopback and store demo keys and databases in named volumes.
    `master`; open a pull request targeting it.
 2. Keep the importable implementation in `lib/` and the CLI and examples as
    small consumers of that library. Add tests for changed security behavior,
-   protocol framing, trust decisions, and regression cases.
+   protocol framing, trust decisions, and regression cases. When you change a
+   wire parser (pqchan framing/handshake, gRPC auth metadata, key decoding),
+   add or extend the matching fuzz target and run `make fuzz` — see the
+   Fuzzing section of [docs/Development.md](docs/Development.md).
 3. Keep `tls.Config.CurvePreferences` unset unless a test deliberately proves
    classical fallback. Validate the negotiated TLS group or MySQL session
    status before claiming a connection is post-quantum.
@@ -74,6 +77,7 @@ make lint test
 make security
 make docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test mldsa-tls-test aws-test gcp-test azure-test helm-lint
 make docker-liboqs  # when touching the optional liboqs path or Dockerfile
+make fuzz           # when touching a wire parser (pqchan, grpcpq, pqsig, hybrid)
 make docker-down aws-down gcp-down azure-down
 ```
 
