@@ -16,7 +16,7 @@ GOBINDIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 .DEFAULT_GOAL := help
 .DELETE_ON_ERROR:
-.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test mldsa-tls-test aws-up aws-down aws-test gcp-up gcp-down gcp-test azure-up azure-down azure-test helm-lint docker-liboqs
+.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test mldsa-tls-test aws-up aws-down aws-test gcp-up gcp-down gcp-test azure-up azure-down azure-test helm-lint docker-liboqs release-dist
 
 help:
 	@echo "go-post-quantum — available targets"
@@ -26,6 +26,8 @@ help:
 	@echo "  make security  run govulncheck and high-severity gosec"
 	@echo "  make install   install '$(BIN_NAME)' into '$(GOBINDIR)'"
 	@echo "                 (prints a PATH tip for your shell rc if it isn't on PATH)"
+	@echo "  make release-dist  cross-compile release binaries + archives + checksums into dist/"
+	@echo "                 (VERSION=vX.Y.Z; same artifacts the Release workflow publishes)"
 	@echo "  make clean     remove local build artifacts (bin/)"
 	@echo "  make docker-setup  pull and verify local PQ Docker images"
 	@echo "  make docker-up     start REST, gRPC, and pqchan examples"
@@ -93,6 +95,9 @@ install:
 clean:
 	rm -rf bin
 	@echo "removed local build artifacts"
+
+release-dist:
+	@scripts/release.sh "$(VERSION)"
 
 docker-build:
 	docker compose -f deploy/docker-compose.yml build rest

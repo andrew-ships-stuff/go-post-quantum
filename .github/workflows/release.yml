@@ -1,0 +1,60 @@
+name: Release
+
+# Publishes gopq release artifacts when a maintainer pushes a version tag:
+#   git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
+# See docs/Development.md ("Cutting a release") for the full procedure.
+#
+# Token posture: this workflow is the repository's only `contents: write`
+# grant (a documented AGENTS.md exception) and it can only ever run on
+# maintainer-pushed `v*` tags — never on pull_request — so untrusted code
+# cannot reach it. Every action is pinned to a reviewed commit SHA.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+env:
+  GIT_DEFAULT_HASH: sha256
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the GitHub Release and upload artifacts (tag-triggered only)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Gate the tagged state
+        run: |
+          make lint
+          go test ./... -count=1
+
+      - name: Cross-compile release binaries
+        run: make release-dist
+        env:
+          VERSION: ${{ github.ref_name }}
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" \
+            dist/gopq_*.tar.gz dist/gopq_*.zip dist/checksums.txt \
+            --title "$TAG" \
+            --generate-notes \
+            --verify-tag

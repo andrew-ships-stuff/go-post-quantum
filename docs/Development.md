@@ -124,6 +124,67 @@ make a check pass — if a finding is an intentional protocol construction,
 explain it next to the code with a narrowly scoped suppression and a
 regression test.
 
+**.github/workflows/release.yml** (maintainer-pushed `v*` tags only; never on
+pull requests): re-runs `make lint` + `go test ./...` as a gate on the tagged
+state, then `make release-dist` cross-compiles the static binaries and
+publishes them — with `checksums.txt` — to the GitHub Release via
+`gh release create --generate-notes --verify-tag`. This job holds the
+repository's only `contents: write` token (the documented AGENTS.md
+exception); because it can only run on tags that a maintainer pushed to
+`master`, untrusted code cannot reach it.
+
+## Cutting a release
+
+Semver rules for this repository:
+
+- **The git tag is the single source of truth.** `cmd.Version` defaults to
+  `dev`; `scripts/release.sh` injects the tag (plus commit and build date)
+  via `-ldflags -X`. Untagged builds never claim a released version.
+- While the major version is **0**, breaking changes may land in MINOR
+  releases — record them under `### Changed` / `### Removed` in
+  `CHANGELOG.md` with a deprecation note. From **v1.0.0** on, strict semver
+  applies: MAJOR for breaking API changes, MINOR for backwards-compatible
+  features, PATCH for fixes.
+- Module consumers get the version from the tag automatically: after a tag
+  is pushed, `go install github.com/andrew-ships-stuff/go-post-quantum@vX.Y.Z`
+  and pkg.go.dev resolve it — no publish step is needed for the library.
+
+Procedure:
+
+1. Land all intended changes on `master` (CI green, including the Docker
+   integration job).
+2. Move the `[Unreleased]` section of `CHANGELOG.md` to a `## [X.Y.Z] - YYYY-MM-DD`
+   heading and add a fresh empty `[Unreleased]` section. If the release
+   changes public behavior, update the matching `docs/` wiki pages in the
+   same PR.
+3. Tag and push — the Release workflow does the rest:
+
+   ```sh
+   git checkout master && git pull
+   git tag -a vX.Y.Z -m "vX.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+4. Watch the Release workflow, then verify the published artifacts:
+
+   ```sh
+   gh release view vX.Y.Z
+   # spot-check a checksum against a downloaded archive:
+   sha256sum -c checksums.txt   # or: shasum -a 256 -c checksums.txt
+   go install github.com/andrew-ships-stuff/go-post-quantum@vX.Y.Z
+   ```
+
+For a local dry run (builds the same artifacts without publishing):
+
+```sh
+VERSION=vX.Y.Z make release-dist   # writes dist/*.tar.gz, dist/*.zip, dist/checksums.txt
+```
+
+Published platforms: macOS arm64/amd64, Linux amd64/arm64/armv7, Windows
+amd64/arm64. All binaries are static (`CGO_ENABLED=0`; the default build has
+no cgo) with `-trimpath -s -w`; each archive contains the binary plus the
+MIT license. Adding a platform means one line in `scripts/release.sh`.
+
 ## Documentation & wiki workflow
 
 - The **README** stays focused: objective, how to build, how to run, and how
