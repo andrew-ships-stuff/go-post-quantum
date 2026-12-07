@@ -22,6 +22,10 @@ github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
 | **`lib/azure/blob`** | Official Azure Blob SDK client restricted to local Azurite, with a container and blob round trip |
 | **`lib/oqsx`** | Optional cgo/liboqs KEM helpers under the `liboqs` build tag |
 
+Every core package also ships runnable examples (`example_test.go`): they are
+executed and output-checked by `go test`, and pkg.go.dev renders them on each
+package page, so the documented usage cannot drift from the code.
+
 ## Quick taste: KEM + signature in ten lines
 
 ```go
