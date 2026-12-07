@@ -16,13 +16,14 @@ GOBINDIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 .DEFAULT_GOAL := help
 .DELETE_ON_ERROR:
-.PHONY: help build lint test security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test mldsa-tls-test aws-up aws-down aws-test gcp-up gcp-down gcp-test azure-up azure-down azure-test helm-lint docker-liboqs release-dist
+.PHONY: help build lint test fuzz security install clean docker-build docker-setup docker-up docker-down docker-test nginx-test peer-test mysql-test mysql-inventory mysql-sign-test mldsa-tls-test aws-up aws-down aws-test gcp-up gcp-down gcp-test azure-up azure-down azure-test helm-lint docker-liboqs release-dist
 
 help:
 	@echo "go-post-quantum — available targets"
 	@echo "  make build     build the '$(BIN_NAME)' CLI into ./bin/"
 	@echo "  make lint      run 'go vet' and a gofmt formatting check"
 	@echo "  make test      run the full test suite"
+	@echo "  make fuzz      fuzz the wire parsers (FUZZTIME=30s by default)"
 	@echo "  make security  run govulncheck and high-severity gosec"
 	@echo "  make install   install '$(BIN_NAME)' into '$(GOBINDIR)'"
 	@echo "                 (prints a PATH tip for your shell rc if it isn't on PATH)"
@@ -68,6 +69,21 @@ lint:
 
 test:
 	go test ./...
+
+# Fuzz the security-critical wire parsers (pqchan framing/handshake, gRPC
+# auth metadata, ML-DSA key decoding, hybrid key shares). Seed corpora in
+# lib/*/testdata/fuzz/ run on every plain `go test`; this drives the engines
+# deeper. Any crash is minimized into testdata/fuzz/ as a regression file —
+# commit it. See docs/Development.md ("Fuzzing").
+FUZZTIME ?= 30s
+
+fuzz:
+	go test ./lib/pqchan -run '^$$' -fuzz FuzzReadMessage -fuzztime $(FUZZTIME)
+	go test ./lib/pqchan -run '^$$' -fuzz FuzzParseHello -fuzztime $(FUZZTIME)
+	go test ./lib/pqchan -run '^$$' -fuzz FuzzReadRecord -fuzztime $(FUZZTIME)
+	go test ./lib/grpcpq -run '^$$' -fuzz FuzzVerifyAuthMetadata -fuzztime $(FUZZTIME)
+	go test ./lib/pqsig -run '^$$' -fuzz FuzzNewPublicKey -fuzztime $(FUZZTIME)
+	go test ./lib/hybrid -run '^$$' -fuzz FuzzParseKeyShare -fuzztime $(FUZZTIME)
 
 security:
 	go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

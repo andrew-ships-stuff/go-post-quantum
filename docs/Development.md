@@ -55,6 +55,43 @@ Test coverage worth knowing about (all in `go test ./...`):
 
 CI additionally runs `go test -race ./lib/...` on Linux.
 
+## Fuzzing
+
+The security-critical wire parsers have native Go fuzz targets. They run
+their seed corpora (checked in under `lib/*/testdata/fuzz/`) on every plain
+`go test`, so parser regressions fail CI even without the fuzz engines:
+
+| Target | Package | Feeds |
+|---|---|---|
+| `FuzzReadMessage` | `lib/pqchan` | Hostile length-delimited handshake framing |
+| `FuzzParseHello` | `lib/pqchan` | Hostile hello1/hello2 bytes: ML-DSA identity decoding, hybrid key material, transcript split invariants |
+| `FuzzReadRecord` | `lib/pqchan` | Hostile AEAD records: sequence binding, ctLen bounds, plaintext limits |
+| `FuzzVerifyAuthMetadata` | `lib/grpcpq` | Hostile `x-pq-*` gRPC metadata: timestamp, hex nonce, base64 signature/key, ML-DSA verification |
+| `FuzzNewPublicKey` | `lib/pqsig` | Hostile ML-DSA encoded public keys for all three parameter sets |
+| `FuzzParseKeyShare` | `lib/hybrid` | Hostile responder key-share wire bytes |
+
+Run them locally with `make fuzz` (30s per target by default,
+`FUZZTIME=5m make fuzz` for deeper passes) or a single engine directly:
+
+```sh
+go test ./lib/pqchan -run '^$' -fuzz FuzzParseHello -fuzztime 5m
+```
+
+`FuzzParseHello` resizes its input to the exact wire length the declared
+signature set requires, so mutations reach the deep parsers instead of
+dying at the length gate. The targets assert structural invariants (exact
+transcript split, identity re-encode round trip, plaintext bounds) in
+addition to "does not panic".
+
+**When a fuzzer finds a crash**, it prints the input and writes a minimized
+regression file under `lib/*/testdata/fuzz/<Target>/`. Fix the bug and
+commit that file — it becomes a permanent `go test` case. CI smoke-runs
+every target for 10s on each pull request (ci.yml, "Fuzz smoke") and drives
+them for 5m nightly per package (fuzz.yml, manually dispatchable with a
+custom `fuzztime`); the nightly run uploads crash regressions as artifacts
+on failure. When you change a wire parser or add one, add or extend the
+matching target in the same pull request.
+
 ## Makefile targets
 
 | Target | What it does |
@@ -63,6 +100,7 @@ CI additionally runs `go test -race ./lib/...` on Linux.
 | `make build` | Build `bin/gopq` |
 | `make lint` | `go vet ./...` + gofmt check |
 | `make test` | `go test ./...` |
+| `make fuzz` | Fuzz the wire parsers (`FUZZTIME=30s` default; see the Fuzzing section) |
 | `make security` | govulncheck (called-code SCA) + gosec (`-severity high -confidence medium -exclude-generated`) |
 | `make install` | Install `gopq` into `$(go env GOBIN or GOPATH)/bin` (prints a PATH tip) |
 | `make clean` | Remove `bin/` |
@@ -104,6 +142,8 @@ manual dispatch; `permissions: {}` at top level, read-only per job):
 - **Lint** — `make lint`, actionlint, `go mod tidy -diff`, `go build ./...`
 - **Test** — matrix over ubuntu/macos/windows (`go test ./... -count=1`);
   `-race ./lib/...` on Linux
+- **Fuzz smoke** — `make fuzz FUZZTIME=10s`: a short run of every fuzz
+  target on Linux
 - **Docker integration** — `make docker-setup`, `docker-test`, `nginx-test`,
   `peer-test`, `mysql-test mysql-inventory`, `mysql-sign-test`, `mldsa-tls-test`, `aws-test`,
   `gcp-test`, `azure-test`, then `docker-down aws-down gcp-down azure-down`
@@ -123,6 +163,11 @@ Actions, and Docker base images. Do not add privileged PR triggers such as
 make a check pass — if a finding is an intentional protocol construction,
 explain it next to the code with a narrowly scoped suppression and a
 regression test.
+
+**.github/workflows/fuzz.yml** (nightly schedule + manual dispatch, per-package
+matrix): runs every fuzz target for 5m (configurable via the `fuzztime`
+dispatch input) and uploads the minimized crash regressions under
+`lib/*/testdata/fuzz/` as artifacts on failure. Read-only token; no secrets.
 
 **.github/workflows/release.yml** (maintainer-pushed `v*` tags only; never on
 pull requests): re-runs `make lint` + `go test ./...` as a gate on the tagged

@@ -1,0 +1,78 @@
+name: Fuzz
+
+# Deep overnight fuzzing of the security-critical wire parsers, plus manual
+# dispatch. Pull requests get a 10s-per-target smoke run in ci.yml ("Fuzz
+# smoke"); this workflow drives each target for FUZZTIME (default 5m) and
+# uploads the minimized crash regressions the fuzzer writes into
+# lib/*/testdata/fuzz/ so they can be reproduced and committed.
+
+on:
+  schedule:
+    - cron: "23 7 * * *" # nightly, off the top of the hour
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: Per-target fuzz duration (e.g. 5m, 30m)
+        required: false
+        default: 5m
+
+permissions: {}
+
+env:
+  GIT_DEFAULT_HASH: sha256
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: Fuzz (${{ matrix.pkg }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg:
+          - ./lib/pqchan
+          - ./lib/grpcpq
+          - ./lib/pqsig
+          - ./lib/hybrid
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Fuzz targets in ${{ matrix.pkg }}
+        run: |
+          targets=$(go test "${{ matrix.pkg }}" -list 'Fuzz.*' | grep '^Fuzz')
+          if [ -z "$targets" ]; then
+            echo "no fuzz targets in ${{ matrix.pkg }}" >&2
+            exit 1
+          fi
+          # Go fuzzes one target per invocation; run each separately and keep
+          # going after a failure so one crash does not hide the others.
+          status=0
+          for target in $targets; do
+            echo "::group::$target"
+            go test "${{ matrix.pkg }}" -run '^$' -fuzz "^${target}\$" \
+              -fuzztime "${{ inputs.fuzztime || '5m' }}" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+      # On failure the fuzzer prints the crashing input and writes a
+      # minimized regression file under lib/*/testdata/fuzz/ — keep it.
+      - name: Upload crash regressions
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crashes-${{ strategy.job-index }}
+          path: lib/*/testdata/fuzz/
+          if-no-files-found: ignore
+          retention-days: 30
