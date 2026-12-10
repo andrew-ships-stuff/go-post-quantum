@@ -13,6 +13,7 @@ github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
 | **`lib/mlkemx`** | Ergonomic ML-KEM (FIPS 203): parameter sets, key generation, encaps/decaps, PEM serialization, sizes |
 | **`lib/pqsig`** | Ergonomic ML-DSA (FIPS 204): sets, key pairs from seeds, context-bound sign/verify, PEM, fingerprints |
 | **`lib/hybrid`** | The X25519MLKEM768 construction as an explicit, inspectable API (Initiator/Responder/KeyShare + HKDF channel keys) — for understanding or building custom protocols |
+| **`lib/hpke`** | Hybrid Public Key Encryption (RFC 9180 + draft-ietf-hpke-pq) over the stdlib `crypto/hpke`: named suite presets (X-Wing default), PEM keys, one-shot Seal/Open + stateful sessions, exporters, RFC/draft KATs |
 | **`lib/pqchan`** | The service-to-service PQ channel: mutual ML-DSA auth, hybrid ML-KEM+X25519 handshake, HKDF key schedule, AES-GCM records with sequence binding, explicit/TOFU trust, `Conn.Send/Recv` JSON messaging |
 | **`lib/restapi`** | Ready REST scaffold: PQ headers + logging, `/pqinfo`, ML-DSA-signed `/echo`, `/.well-known/pq-policy`, signature verification helper |
 | **`lib/grpcpq`** | gRPC building blocks: PQ TLS creds, per-RPC PQ-info interceptors, ML-DSA request-auth interceptors (server+client), replay/skew protection, reference `Greeter` service |
@@ -156,6 +157,32 @@ c2s, s2c, _ := hybrid.DeriveChannelKeys(clientSecret, "my-protocol/v1")
 the secret feeds the TLS key schedule instead of `DeriveChannelKeys`; the
 helper exists for application-level protocols built on a hybrid secret
 (`lib/pqchan` uses the same idea with its own key schedule).
+
+## `lib/hpke` — HPKE (RFC 9180) made ergonomic
+
+Hybrid Public Key Encryption standardizes what `lib/pqchan` hand-rolls for
+its channel: KEM encapsulation + HKDF key derivation + sequence-numbered
+AEAD records + an exporter, as one interoperable pipeline. The default suite
+is **X-Wing** (`MLKEM768-X25519`, from draft-ietf-hpke-pq) — the same
+"secure if either component is" hybrid posture as `lib/hybrid`, with pure
+ML-KEM and classical X25519 presets alongside for benchmarking.
+
+```go
+kp, _ := hpke.GenerateKey(hpke.Default)          // X-Wing key pair
+blob, _ := hpke.Seal(hpke.Default, kp.Public(), info, plaintext)  // enc || ciphertext
+pt, _ := hpke.Open(hpke.Default, kp.Private(), info, blob)        // info must match
+```
+
+For sessions, `NewSender`/`NewRecipient` keep the encapsulated key separate
+from per-record ciphertexts (sequence counters advance per record; a failed
+Open does not), and `Export` derives shared application secrets. Suite
+selection follows the `mlkemx.ParseSet` / `pqsig.ParseSet` convention:
+`hpke.ParseSuite("xwing")`, `"mlkem768"`, `"768"`, `"x25519"`, … Keys
+marshal to PEM like the other libs (`MarshalPEM`/`LoadPublicPEM`). The
+package is verified against the vendored RFC 9180 and draft-ietf-hpke-pq
+test vectors (see `lib/hpke/testdata/PROVENANCE.md`); the PQ KEM IDs come
+from a draft, so treat the wire format as version-sensitive until
+draft-ietf-hpke-pq advances.
 
 ## `lib/pqchan` — the service-to-service PQ channel
 
@@ -333,6 +360,7 @@ See `lib/pqchan` above, `examples/s2s/{orders,warehouse}`,
 | gRPC request auth | ML-DSA-65 signatures in metadata | ✓ |
 | `pqchan` handshake | ML-KEM-768 + X25519 + ML-DSA mutual auth | ✓ |
 | `pqchan` records | AES-256-GCM, sequence-bound | ✓ |
+| `lib/hpke` seal/open | X-Wing MLKEM768-X25519 hybrid suite (default) | ✓ hybrid |
 
 Go 1.27's `crypto/x509` and `crypto/tls` support ML-DSA certificates in TLS
 1.3; see [Certificate Signing](Certificate-Signing.md). Key exchange and

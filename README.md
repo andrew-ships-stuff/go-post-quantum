@@ -20,6 +20,7 @@ Go standard library**:
 | **ML-KEM-768/1024** (Kyber) | FIPS 203, `crypto/mlkem` | TLS hybrid key exchange; `pqchan` key establishment |
 | **ML-DSA-44/65/87** (Dilithium) | FIPS 204, `crypto/mldsa` | Response signing, gRPC request auth, `pqchan` mutual auth; optional ML-DSA-65 X.509 TLS certificates |
 | **X25519MLKEM768** | IANA group `0x11ec`, `crypto/tls` | Quantum-safe TLS, negotiated automatically (Go 1.24+) |
+| **HPKE (X-Wing default)** | RFC 9180 + draft-ietf-hpke-pq, `crypto/hpke` | `lib/hpke` — standardized public-key encryption; X-Wing (MLKEM768-X25519) hybrid suite |
 | **AES-256-GCM + HKDF-SHA256** | RFC 5116 / RFC 5869 | `pqchan` record protection, channel-key derivation |
 
 No cgo. No third-party crypto. One static binary.
@@ -109,7 +110,7 @@ Three patterns ship ready-made: a quantum-safe **REST** scaffold
 (`lib/restapi`), **gRPC** building blocks with optional ML-DSA request auth
 (`lib/grpcpq`), and the **`pqchan`** service-to-service channel
 (`lib/pqchan`) — plus the primitives (`lib/tlsq`, `lib/mlkemx`, `lib/pqsig`,
-`lib/hybrid`) they're built on.
+`lib/hybrid`, `lib/hpke`) they're built on.
 
 Go 1.27.4 can also issue and verify ML-DSA-65 X.509 certificates for TLS
 1.3. See [Certificate Signing](docs/Certificate-Signing.md) and run

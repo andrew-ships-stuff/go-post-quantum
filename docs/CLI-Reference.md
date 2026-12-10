@@ -9,6 +9,7 @@ can substitute `go run . <command> …`.
 gopq
 ├── keys      gen | inspect        post-quantum key material (PEM)
 ├── kem       demo | hybrid        ML-KEM round trip; hybrid X25519MLKEM768 exchange
+├── hpke      demo | suites        HPKE (RFC 9180) seal/open; X-Wing hybrid default
 ├── sig       demo | paramsets     ML-DSA sign/verify; parameter-set sizes
 ├── check     TARGET               probe any TLS server's key exchange group
 ├── tlsconfig                      print the quantum-safe TLS configuration guide
@@ -113,6 +114,47 @@ ephemeral X25519 key share + ciphertext, and both sides derive the same
 direction-separated AES-256-GCM channel keys via HKDF. It ends by reminding
 you that in real TLS 1.3 this secret feeds the TLS key schedule, and that
 `GODEBUG=tlsmlkem=0` disables the hybrid group.
+
+## `gopq hpke` — hybrid public key encryption
+
+`gopq hpke demo [--suite …]` runs a full HPKE round trip
+([`lib/hpke`](Library-Guide.md)): recipient KeyGen, sender Seal
+(encapsulate + encrypt in one call), receiver Open, then a stateful session
+with a sequence-numbered AEAD record and an exporter check on both sides:
+
+```
+$ gopq hpke demo
+HPKE demo — suite MLKEM768-X25519 + HKDF-SHA256 + AES-256-GCM
+KEM: MLKEM768-X25519 (X-Wing hybrid) (post-quantum)
+
+1. KeyGen (recipient)
+   encapsulation key (public):   1216 bytes  a57cb4c3063c53b5c81f221829440af5...
+
+2. Seal (sender side)
+   sealed blob (enc||ciphertext): 1174 bytes  40d62976157193224670b480e3e48e54...
+
+3. Open (receiver side)
+   recovered plaintext:          "meet me at the post-quantum checkpoint"
+
+✓ one-shot round trip works; the info binding ("gopq-hpke-demo/v1")
+  must match on both sides, like pqsig's signing contexts.
+
+4. Stateful session (sequence-numbered AEAD records)
+   encapsulated key (enc):       1120 bytes  cacf464bf536b27dc76e2f0ee98bbeb1...
+   record one:                   "session record one"
+   exporter (32 bytes):          efd11d2a26108f0fa2003e1865f2a1ce...  ✓ both sides agree
+```
+
+`--suite` selects the cipher suite (default `xwing`): `xwing`
+(MLKEM768-X25519 hybrid, the default), `mlkem768`, `mlkem1024`,
+`mlkem768-p256`, `mlkem1024-p384`, or `x25519` (classical baseline, for
+benchmarking only). `gopq hpke suites` prints the preset table with PQ
+status. Unlike a raw KEM (`gopq kem demo`), HPKE standardizes the whole
+pipeline — KEM, HKDF key derivation, sequence-numbered AEAD nonces, AAD
+binding, and exporter mode — so independent implementations interoperate
+byte-for-byte (verified against the RFC 9180 and draft-ietf-hpke-pq test
+vectors). Note the PQ KEM identifiers come from draft-ietf-hpke-pq, a draft
+rather than a final RFC.
 
 ## `gopq sig` — post-quantum signatures
 
