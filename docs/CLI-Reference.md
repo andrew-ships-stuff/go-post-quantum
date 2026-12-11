@@ -38,7 +38,7 @@ git tag they were built from; untagged development builds report `dev`:
 $ gopq version
 gopq 0.1.0
 commit 1a2b3c4, built 2026-12-06T12:00:00Z
-go go1.27.4 (darwin/arm64)
+go go1.27.5 (darwin/arm64)
 
 Post-quantum support in this Go toolchain:
   crypto/mlkem  ML-KEM-768/1024 (FIPS 203)     ✓ stdlib

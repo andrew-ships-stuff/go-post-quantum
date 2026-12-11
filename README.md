@@ -38,7 +38,7 @@ No cgo. No third-party crypto. One static binary.
 
 | Tool | Version | Notes |
 |---|---|---|
-| Go | **1.27.4+** | `go.mod` pins `go 1.27.4`; `GOTOOLCHAIN=auto` fetches newer/older toolchains automatically |
+| Go | **1.27.5+** | `go.mod` pins `go 1.27.5`; `GOTOOLCHAIN=auto` fetches newer/older toolchains automatically |
 | git | recent | used only to clone and contribute; the build has no Git version requirement |
 | Docker | any recent | optional — only for container packaging |
 | protoc + plugins | optional | only to regenerate `gen/greeter/v1` from `proto/` |
@@ -112,7 +112,7 @@ Three patterns ship ready-made: a quantum-safe **REST** scaffold
 (`lib/pqchan`) — plus the primitives (`lib/tlsq`, `lib/mlkemx`, `lib/pqsig`,
 `lib/hybrid`, `lib/hpke`) they're built on.
 
-Go 1.27.4 can also issue and verify ML-DSA-65 X.509 certificates for TLS
+Go 1.27.5 can also issue and verify ML-DSA-65 X.509 certificates for TLS
 1.3. See [Certificate Signing](docs/Certificate-Signing.md) and run
 `make mldsa-tls-test` for a verified Go-to-Go handshake. The default demo
 certificate remains ECDSA for compatibility; key exchange and certificate

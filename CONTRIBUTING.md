@@ -16,7 +16,7 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
-Use Go 1.27.4 or newer, a recent Git, and Docker with Compose for container tests.
+Use Go 1.27.5 or newer, a recent Git, and Docker with Compose for container tests.
 The AWS examples use fake credentials and a local Floci emulator. The GCP
 example uses an unauthenticated local Cloud Storage emulator. Examples must not
 contact real cloud accounts.

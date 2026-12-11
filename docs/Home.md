@@ -57,7 +57,7 @@ assets/         repo logo
 
 Start with the [README](../README.md) for build/run instructions, or jump
 straight into the [CLI Reference](CLI-Reference.md) if you already have Go
-1.27.4+ installed.
+1.27.5+ installed.
 
 ## References
 
