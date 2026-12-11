@@ -45,6 +45,8 @@ func CreateMLDSACA(validity time.Duration) (certPEM, keyPEM []byte, err error) {
 // SignMLDSAServerCertificate issues an ML-DSA-65 TLS server certificate with
 // explicit SANs under a matching ML-DSA-65 CA. TLS 1.3 peers must support
 // the ML-DSA handshake signature; PQ key exchange is negotiated separately.
+// The CA certificate must pass ValidateMLDSACertificate (RFC 9881 section 5
+// keyUsage rules), and the issued leaf is validated before it is returned.
 func SignMLDSAServerCertificate(caCertPEM, caKeyPEM []byte, dnsNames []string, ipAddresses []net.IP, validity time.Duration) (certPEM, keyPEM []byte, err error) {
 	if validity <= 0 || (len(dnsNames) == 0 && len(ipAddresses) == 0) {
 		return nil, nil, fmt.Errorf("tlsq: positive validity and a DNS or IP SAN are required")
@@ -56,6 +58,9 @@ func SignMLDSAServerCertificate(caCertPEM, caKeyPEM []byte, dnsNames []string, i
 	ca, err := x509.ParseCertificate(block.Bytes)
 	if err != nil || !ca.IsCA || ca.KeyUsage&x509.KeyUsageCertSign == 0 || ca.SignatureAlgorithm != x509.MLDSA65 {
 		return nil, nil, fmt.Errorf("tlsq: certificate is not an ML-DSA-65 signing CA")
+	}
+	if err := ValidateMLDSACertificate(ca); err != nil {
+		return nil, nil, err
 	}
 	keyBlock, _ := pem.Decode(caKeyPEM)
 	if keyBlock == nil || keyBlock.Type != "PRIVATE KEY" {
@@ -98,6 +103,13 @@ func SignMLDSAServerCertificate(caCertPEM, caKeyPEM []byte, dnsNames []string, i
 	der, err := x509.CreateCertificate(rand.Reader, leaf, ca, key.PublicKey(), caKey)
 	if err != nil {
 		return nil, nil, err
+	}
+	issued, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, nil, fmt.Errorf("tlsq: internal error re-parsing issued certificate: %w", err)
+	}
+	if err := ValidateMLDSACertificate(issued); err != nil {
+		return nil, nil, fmt.Errorf("tlsq: internal error, issued leaf is not RFC 9881 conformant: %w", err)
 	}
 	keyPEM, err = marshalPrivateKeyPEM(key)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), keyPEM, err

@@ -185,7 +185,7 @@ for the GitHub wiki:
 | [GCP Examples](docs/GCP-Examples.md) | Local Cloud Storage SDK example and transport limits |
 | [Azure Examples](docs/Azure-Examples.md) | Local Blob SDK example with Azurite |
 | [Kubernetes and Helm](docs/Kubernetes-Helm.md) | TLS Secret, chart install, and negotiated-group probe |
-| [Certificate Signing](docs/Certificate-Signing.md) | Local ECDSA and ML-DSA-65 CA issuance, TLS verification, application identity |
+| [Certificate Signing](docs/Certificate-Signing.md) | Local ECDSA and ML-DSA-65 CA issuance with RFC 9881 keyUsage validation, TLS verification, application identity |
 | [Cloudflare and workerd](docs/Cloudflare-Workerd.md) | Local Worker to Go origin probe and hosted edge caveats |
 | [Security Notes](docs/Security-Notes.md) | Caveats, trust models, secret hygiene, known limitations |
 | [Development](docs/Development.md) | Dev loop, Makefile, code generation, CI, contributing workflow |
