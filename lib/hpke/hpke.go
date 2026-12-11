@@ -33,7 +33,9 @@
 // and return the encapsulated key concatenated with the AEAD ciphertext (the
 // one-shot wire form); NewSender/NewRecipient separate them for stateful
 // sessions. The info parameter binds protocol context — pass the same value
-// on both sides, the way pqsig binds signing contexts.
+// on both sides, the way pqsig binds signing contexts. Base mode does not
+// authenticate the sender; applications that need sender identity must bind
+// HPKE to an authenticated protocol.
 package hpke
 
 import (
@@ -456,6 +458,9 @@ func NewSender(s Suite, pk PublicKey, info []byte) (enc []byte, snd *Sender, err
 // Seal encrypts one record, optionally binding additional authenticated
 // data (aad). Calls must be opened in the same order by the recipient.
 func (snd *Sender) Seal(aad, plaintext []byte) ([]byte, error) {
+	if snd == nil || snd.s == nil {
+		return nil, errors.New("hpke: nil sender")
+	}
 	return snd.s.Seal(aad, plaintext)
 }
 
@@ -463,6 +468,9 @@ func (snd *Sender) Seal(aad, plaintext []byte) ([]byte, error) {
 // §7). length must be at most 65,535; the selected KDF may impose a stricter
 // limit (HKDF-SHA256 caps at 8,160 bytes).
 func (snd *Sender) Export(exporterContext string, length int) ([]byte, error) {
+	if snd == nil || snd.s == nil {
+		return nil, errors.New("hpke: nil sender")
+	}
 	return snd.s.Export(exporterContext, length)
 }
 
@@ -500,6 +508,9 @@ func NewRecipient(s Suite, sk PrivateKey, enc, info []byte) (*Recipient, error) 
 // data (aad). Records must be opened in sealing order; a failed Open does
 // not advance the sequence counter.
 func (r *Recipient) Open(aad, ciphertext []byte) ([]byte, error) {
+	if r == nil || r.r == nil {
+		return nil, errors.New("hpke: nil recipient")
+	}
 	return r.r.Open(aad, ciphertext)
 }
 
@@ -507,6 +518,9 @@ func (r *Recipient) Open(aad, ciphertext []byte) ([]byte, error) {
 // 9180 §7). length must be at most 65,535; the selected KDF may impose a
 // stricter limit.
 func (r *Recipient) Export(exporterContext string, length int) ([]byte, error) {
+	if r == nil || r.r == nil {
+		return nil, errors.New("hpke: nil recipient")
+	}
 	return r.r.Export(exporterContext, length)
 }
 

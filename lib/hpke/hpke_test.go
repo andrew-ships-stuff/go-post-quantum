@@ -8,6 +8,25 @@ import (
 	"testing"
 )
 
+func TestZeroValueContextsReturnErrors(t *testing.T) {
+	for _, snd := range []*Sender{nil, {}} {
+		if _, err := snd.Seal(nil, nil); err == nil {
+			t.Error("zero sender Seal succeeded")
+		}
+		if _, err := snd.Export("ctx", 32); err == nil {
+			t.Error("zero sender Export succeeded")
+		}
+	}
+	for _, r := range []*Recipient{nil, {}} {
+		if _, err := r.Open(nil, nil); err == nil {
+			t.Error("zero recipient Open succeeded")
+		}
+		if _, err := r.Export("ctx", 32); err == nil {
+			t.Error("zero recipient Export succeeded")
+		}
+	}
+}
+
 func TestParseSuite(t *testing.T) {
 	cases := []struct {
 		in   string

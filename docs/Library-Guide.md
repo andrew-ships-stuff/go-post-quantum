@@ -166,6 +166,9 @@ AEAD records + an exporter, as one interoperable pipeline. The default suite
 is **X-Wing** (`MLKEM768-X25519`, from draft-ietf-hpke-pq) — the same
 "secure if either component is" hybrid posture as `lib/hybrid`, with pure
 ML-KEM and classical X25519 presets alongside for benchmarking.
+HPKE base mode encrypts to the recipient but does not authenticate the
+sender. Authenticate the sender separately if the application requires it;
+the `info` binding alone does not establish sender identity.
 
 ```go
 kp, _ := hpke.GenerateKey(hpke.Default)          // X-Wing key pair
