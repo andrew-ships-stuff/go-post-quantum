@@ -7,7 +7,7 @@ working tree.
 ## Architecture
 
 - Keep reusable behavior in `lib/`; keep `cmd/` and `examples/` thin.
-- Use Go 1.27.4 standard-library ML-KEM, ML-DSA, TLS, HKDF and AES-GCM for
+- Use Go 1.27.5 standard-library ML-KEM, ML-DSA, TLS, HKDF and AES-GCM for
   the default path. Keep liboqs-go behind `//go:build liboqs` and cgo out of
   default builds.
 - Treat `pqchan` framing, transcript binding, key separation, identity trust,

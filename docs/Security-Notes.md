@@ -27,7 +27,7 @@ standards-track choice.
 `lib/tlsq.SelfSigned` defaults to ECDSA P-256 for broad compatibility.
 [Certificate Signing](Certificate-Signing.md) adds Go standard-library
 ML-DSA-65 CA and server certificates. A Go-to-Go TLS 1.3 handshake with a
-verified ML-DSA chain and hybrid key exchange is tested. Go 1.27.4 omits
+verified ML-DSA chain and hybrid key exchange is tested. Go 1.27.5 omits
 ML-DSA from `signature_algorithms_cert` for middlebox compatibility; the
 tested MySQL/OpenSSL 3.5 server rejected a Go client with its ML-DSA leaf,
 so the MySQL certificate demo still uses the MySQL CLI. Do not infer that

@@ -1,4 +1,4 @@
-FROM golang:1.27.4-bookworm
+FROM golang:1.27.5-bookworm
 ARG LIBOQS_COMMIT=5a1a854b0dc9f2141bdc771c555ee60c37950183
 RUN apt-get update && apt-get install -y --no-install-recommends cmake ninja-build pkg-config libssl-dev git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN git clone --depth 1 --branch 0.16.0 https://github.com/open-quantum-safe/liboqs.git /tmp/liboqs \

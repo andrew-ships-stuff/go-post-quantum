@@ -13,10 +13,12 @@ import (
 	"io"
 	"net"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/andrew-ships-stuff/go-post-quantum/lib/hpke"
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/mlkemx"
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/pqsig"
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/tlsq"
@@ -31,6 +33,8 @@ post-quantum cryptography:
 
   ML-KEM-768/1024    keygen / encaps / decaps    (post-quantum KEM, FIPS 203)
   ML-DSA-44/65/87    sign / verify               (post-quantum signatures, FIPS 204)
+  HPKE seal/open     X25519 vs ML-KEM-768 vs     (RFC 9180 pipelines: KEM +
+                      X-Wing (default suite)      HKDF + AES-256-GCM)
   X25519             keygen + DH                 (classical key exchange baseline)
   Ed25519            sign / verify               (classical signature baseline)
   RSA-2048           sign / verify               (legacy baseline)
@@ -139,6 +143,29 @@ func runBench(w io.Writer, iters int) error {
 		_, err = priv.ECDH(peer.PublicKey())
 		return err
 	})
+
+	// --- HPKE seal/open pipelines (RFC 9180: KEM + HKDF + AES-256-GCM) ---
+	for _, s := range []hpke.Suite{hpke.X25519, hpke.MLKEM768, hpke.Default} {
+		name := "HPKE-" + strings.ToUpper(s.Name)
+		kp, err := hpke.GenerateKey(s)
+		if err != nil {
+			return err
+		}
+		info := []byte("bench")
+		msg := []byte("benchmark message for HPKE seal and open operations")
+		measure(name, "seal", iters*4, func() error {
+			_, err := hpke.Seal(s, kp.Public(), info, msg)
+			return err
+		})
+		blob, err := hpke.Seal(s, kp.Public(), info, msg)
+		if err != nil {
+			return err
+		}
+		measure(name, "open", iters*4, func() error {
+			_, err := hpke.Open(s, kp.Private(), info, blob)
+			return err
+		})
+	}
 
 	// --- Ed25519 (classical signature baseline) ---
 	edPub, edPriv, err := ed25519.GenerateKey(rand.Reader)
@@ -254,6 +281,8 @@ func printBenchTable(w io.Writer, rows []benchRow) {
 	fmt.Fprintf(w, "\nNotes:\n")
 	fmt.Fprintf(w, "  • ML-KEM keygen is the expensive step — and it's the CLIENT's cost\n")
 	fmt.Fprintf(w, "    per TLS connection (the server only encapsulates, which is cheap).\n")
+	fmt.Fprintf(w, "  • HPKE rows are full seal/open pipelines (KEM + HKDF + AES-256-GCM);\n")
+	fmt.Fprintf(w, "    HPKE-XWING is the default suite — the X-Wing MLKEM768-X25519 hybrid.\n")
 	fmt.Fprintf(w, "  • ML-DSA signatures are far larger than Ed25519's; on service meshes\n")
 	fmt.Fprintf(w, "    bandwidth, not CPU, is usually the binding constraint.\n")
 	fmt.Fprintf(w, "  • The TLS row is a full end-to-end handshake over loopback with the\n")

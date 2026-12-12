@@ -3,4 +3,4 @@ name: pqchan-peers
 description: Explicitly trusted ML-DSA pod-to-pod pqchan example
 type: application
 version: 0.1.0
-appVersion: "1.27.4"
+appVersion: "1.27.5"

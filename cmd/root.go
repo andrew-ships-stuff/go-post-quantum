@@ -37,12 +37,15 @@ standard library:
   • ML-DSA-44/65/87 (FIPS 204, formerly Dilithium) — post-quantum signatures
   • X25519MLKEM768 — the hybrid key exchange TLS 1.3 negotiates automatically
     in Go 1.24+ (and the standalone MLKEM1024 group in Go 1.27+)
+  • HPKE (RFC 9180) — standardized public-key encryption; X-Wing hybrid
+    (MLKEM768-X25519) is the default suite
 
 Command tour:
 
   gopq keys gen         Generate ML-KEM and ML-DSA key material (PEM files)
   gopq kem demo         Run a full ML-KEM encapsulation/decapsulation round trip
   gopq kem hybrid       Run the X25519 + ML-KEM-768 hybrid exchange (as TLS uses)
+  gopq hpke demo        Seal/open a message with HPKE (RFC 9180), X-Wing default
   gopq sig demo         Sign and verify a message with ML-DSA
   gopq check HOST       Probe any TLS server and report its key exchange group
   gopq tlsconfig        Print the quantum-safe TLS configuration guide
@@ -76,6 +79,7 @@ func init() {
 	rootCmd.AddCommand(
 		keysCmd,
 		kemCmd,
+		hpkeCmd,
 		sigCmd,
 		checkCmd,
 		tlsConfigCmd,
