@@ -71,8 +71,9 @@ Signatures are computed over the payload with the signature field removed (the
   wire bytes of hello1 (minus its length prefix) followed by hello2 minus the
   signature. This binds the server's response to the client's exact offer.
 
-The server verifies the client's identity **before** doing any expensive
-crypto, so untrusted peers cannot burn CPU.
+The server verifies the client's signature before persisting a TOFU pin or
+starting the hybrid key exchange. Signature verification itself costs CPU;
+deployments should apply ordinary connection and rate limits.
 
 ## Key schedule
 

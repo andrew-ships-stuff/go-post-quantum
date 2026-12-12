@@ -16,7 +16,8 @@ authentication — in wire detail; the API surface lives in the
    over `timestamp‖nonce‖method`, produced with the caller's ML-DSA identity
    key. The server verifies it against an allowlist (or, in explicit demo
    mode, accepts any valid signature). This gives you post-quantum *service
-   identity* on top of the post-quantum transport — the same pattern a
+   identity* on top of transport that is post-quantum when a PQ group is
+   negotiated — the same pattern a
    zero-trust service mesh would use.
 
 ## Metadata keys

@@ -19,7 +19,7 @@
 //     signature). This gives you post-quantum *service identity* on top of
 //     the post-quantum transport — the same pattern a zero-trust service
 //     mesh would use, with signatures that stay secure against quantum
-//     computers.
+//     computers. The transport is PQ only when a PQ group is negotiated.
 //
 // Usage (server):
 //
