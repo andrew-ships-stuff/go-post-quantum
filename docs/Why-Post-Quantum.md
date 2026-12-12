@@ -25,6 +25,50 @@ exactly what TLS 1.3's `X25519MLKEM768` group is.
 | **1.24** | Finalized `X25519MLKEM768` (`0x11ec`), **enabled by default** for TLS 1.3; `crypto/mlkem` (FIPS 203) |
 | **1.27** | `crypto/mldsa` (FIPS 204 signatures); **public `tls.ConnectionState.CurveID`** — the article's reflection hack (`testingOnlyCurveID`) is obsolete; standalone `MLKEM1024` group |
 
+## The 2026 standards landscape
+
+What moved since the 2024 FIPS publications (verified December 2026):
+
+- **NIST IR 8547, final (October 27, 2026)** — *Transition to Post-Quantum
+  Cryptography Standards* sets the deprecation timeline for quantum-
+  vulnerable algorithms and recommends **ML-KEM-768 as the default parameter
+  set** — the set this repository uses for its TLS hybrid and as the
+  `lib/mlkemx` default.
+- **SP 800-227, final (September 18, 2025)** — *Recommendations for
+  Key-Encapsulation Mechanisms*, including hybrid key combiners; the
+  standards-track basis for the hybrid posture below.
+- **[RFC 9954](https://www.rfc-editor.org/rfc/rfc9954.html) (July 2026)** —
+  *Hybrid Key Exchange in TLS 1.3* defines the general hybrid construction.
+  **[RFC 10024](https://www.rfc-editor.org/rfc/rfc10024.html) (August 2026)**
+  specifies the `X25519MLKEM768`, `SecP256r1MLKEM768`, and
+  `SecP384r1MLKEM1024` TLS groups; Go enables the first by default.
+- **RFC 9881 (October 2025)** — ML-DSA algorithm identifiers for X.509
+  certificates and CRLs; `lib/tlsq` enforces its keyUsage rules (see
+  [Certificate Signing](Certificate-Signing.md)).
+- **HQC → FIPS 207 (forthcoming)** — [NIST selected
+  HQC](https://csrc.nist.gov/news/2025/hqc-announced-as-a-4th-round-selection)
+  on March 11, 2025 as its second KEM for standardization, a code-based
+  alternative to ML-KEM. The individual
+  [TLS draft](https://datatracker.ietf.org/doc/draft-preussmattsson-tls-hqckem/)
+  proposes HQC-KEM groups; it is not an adopted TLS standard. Go does not
+  implement HQC yet.
+- **FIPS 206 (FN-DSA) still in development** — the Falcon-based signature
+  standard has no public draft as of December 2026; IR 8547 describes it as
+  an additional alternative to ML-DSA and SLH-DSA (FIPS 205).
+- **SP 800-230, initial public draft (April 13, 2026)** — additional SLH-DSA
+  parameter sets for limited-signature use cases.
+- **[CNSA 2.0](https://www.nsa.gov/Portals/75/documents/CNSA%20Suite%20documents%2009-2026/CSI_CNSA_2.0_FAQ_.pdf):
+  January 1, 2027** — NSA expects new national-security-system deployments
+  to be compliant from this date, subject to profile exceptions. Its
+  general-purpose asymmetric choices are **ML-KEM-1024** and **ML-DSA-87**;
+  LMS and XMSS are allowed for software and firmware signing. This repo's
+  ML-KEM-768 default is not a CNSA 2.0 configuration. HQC, SLH-DSA, and
+  FN-DSA are not in the published suite.
+
+For a live, certified view of PQ support across runtimes, libraries, and
+servers — TLS/SSH hybrid key exchange, ML-KEM, ML-DSA, and SLH-DSA APIs —
+see the [pqstatus project](https://getpqstatus.github.io/pqstatus/).
+
 ## The golden rule
 
 > **Never set `tls.Config.CurvePreferences`.**

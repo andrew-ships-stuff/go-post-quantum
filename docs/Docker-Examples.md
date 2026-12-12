@@ -112,7 +112,7 @@ plus server and client certificates; `my-pqc-sign.cnf` adds
 `use_pqc_sign=ON`. `make mysql-sign-test` connects with the **MySQL CLI**
 (`--force-pqc --use-pqc-sign`) and asserts the session reports
 `Tls_key_exchange_algorithm` containing `MLKEM` and `Tls_sign_algorithm`
-`mldsa65`. Go 1.27.5 can create and verify ML-DSA X.509 certificates and
+`mldsa65`. Go 1.27 can create and verify ML-DSA X.509 certificates and
 use them with Go-to-Go TLS 1.3. The tested MySQL/OpenSSL 3.5 server rejected
 the Go client handshake with its ML-DSA leaf; Go omits ML-DSA from
 `signature_algorithms_cert` for middlebox compatibility. This MySQL stage

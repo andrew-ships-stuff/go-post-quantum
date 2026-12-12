@@ -19,7 +19,7 @@ assets/         repo logo
 ```
 
 Design rules (from AGENTS.md): keep reusable behavior in `lib/` and `cmd/` /
-`examples/` thin; use the Go 1.27.5 standard library for the default path;
+`examples/` thin; use the Go 1.27 standard library for the default path;
 keep liboqs-go behind `//go:build liboqs` and cgo out of default builds;
 treat `pqchan` framing, transcript binding, key separation, identity trust,
 nonce and sequence handling as security-sensitive (add a focused regression

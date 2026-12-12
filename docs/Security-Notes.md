@@ -20,18 +20,23 @@ Pure post-quantum key exchange is standardized but young; the hybrid keeps
 classical security if ML-KEM ever breaks, and post-quantum security if X25519
 ever breaks. This project uses ML-DSA for application identity where stated.
 Until a scheme is battle-tested for decades, hybrids are the conservative,
-standards-track choice.
+standards-track choice: RFC 9954 (*Hybrid Key Exchange in TLS 1.3*, 2026)
+defines the construction, RFC 10024 specifies the TLS ML-KEM hybrid groups,
+and NIST SP 800-227 (final, 2025) recommends hybrid key combiners.
 
 ## Certificate signatures and interoperability
 
 `lib/tlsq.SelfSigned` defaults to ECDSA P-256 for broad compatibility.
 [Certificate Signing](Certificate-Signing.md) adds Go standard-library
 ML-DSA-65 CA and server certificates. A Go-to-Go TLS 1.3 handshake with a
-verified ML-DSA chain and hybrid key exchange is tested. Go 1.27.5 omits
-ML-DSA from `signature_algorithms_cert` for middlebox compatibility; the
-tested MySQL/OpenSSL 3.5 server rejected a Go client with its ML-DSA leaf,
-so the MySQL certificate demo still uses the MySQL CLI. Do not infer that
-every TLS peer accepts an ML-DSA certificate from Go-to-Go success.
+verified ML-DSA chain and hybrid key exchange is tested. ML-DSA certificates
+follow RFC 9881: `tlsq.ValidateMLDSACertificate` enforces its keyUsage
+rules, and `SignMLDSAServerCertificate` applies it to the CA and the issued
+leaf. Go 1.27 omits ML-DSA from `signature_algorithms_cert` for middlebox
+compatibility; the tested MySQL/OpenSSL 3.5 server rejected a Go client with
+its ML-DSA leaf, so the MySQL certificate demo still uses the MySQL CLI. Do
+not infer that every TLS peer accepts an ML-DSA certificate from Go-to-Go
+success.
 
 ## `pqchan` is educational-grade by design
 
