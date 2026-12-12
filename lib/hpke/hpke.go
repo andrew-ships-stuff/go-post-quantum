@@ -2,7 +2,8 @@
 // crypto/hpke package: Hybrid Public Key Encryption (HPKE), standardized as
 // RFC 9180, including the post-quantum hybrid KEMs specified in
 // draft-ietf-hpke-pq — most notably X-Wing (MLKEM768-X25519), which combines
-// ML-KEM-768 with X25519 the same way TLS 1.3's X25519MLKEM768 group does.
+// ML-KEM-768 with X25519 using an HPKE KEM construction distinct from TLS
+// 1.3's X25519MLKEM768 group.
 //
 // # What HPKE adds over a raw KEM
 //

@@ -1,6 +1,6 @@
 # gRPC Request Authentication (ML-DSA)
 
-`lib/grpcpq` layers two independent post-quantum protections on a gRPC
+`lib/grpcpq` can layer two independent post-quantum protections on a gRPC
 service. This page specifies the second one — application-layer request
 authentication — in wire detail; the API surface lives in the
 [Library Guide](Library-Guide.md).
@@ -8,8 +8,8 @@ authentication — in wire detail; the API surface lives in the
 1. **Transport security (network layer)**: gRPC over TLS 1.3. Because grpc-go
    uses `crypto/tls` under the hood, Go 1.24+ automatically offers the
    X25519MLKEM768 hybrid post-quantum key exchange on every TLS 1.3
-   connection — no gRPC-specific configuration is needed, and nothing should
-   disable it (never set `CurvePreferences`). Per-RPC interceptors surface the
+   connection — no gRPC-specific configuration is needed. Leave
+   `CurvePreferences` unset for Go's defaults. Per-RPC interceptors surface the
    negotiated group so you can observe and assert PQ negotiation.
 2. **Request authentication (application layer)**: ML-DSA (FIPS 204) signed
    request metadata — the topic of this page. Each RPC carries a signature
@@ -49,6 +49,11 @@ protocol via the context string:
 AuthContext = "go-post-quantum/grpc-auth/v1"
 ```
 
+The request message body is not signed. TLS protects it in transit, but this
+metadata proof does not attest to a body after TLS termination or through a
+proxy that can alter the request. Sign a canonical body digest in the
+application protocol if that property is required.
+
 Context binding prevents signature mix-and-match: a signature produced for
 gRPC auth cannot be replayed as a pqchan handshake signature or a REST
 `/echo` response signature (each has its own context).
@@ -71,8 +76,9 @@ gRPC auth cannot be replayed as a pqchan handshake signature or a REST
    `TrustedKeysFromDirectory(dir)` from `*.pub` PEM files). Otherwise ⇒
    `caller key … is not trusted`.
 6. **Replay cache** — the key `fingerprint|nonce|timestamp` is remembered in
-   an in-memory cache (TTL **5 minutes**, cap **8,192** entries with periodic
-   sweeps) so a captured request cannot be resent within the window.
+   an in-memory cache (TTL **5 minutes**, cap **8,192** entries). When full,
+   expired entries are removed; if still full, new requests are rejected so
+   replay protection cannot silently weaken.
 
 `AllowAny` accepts any caller whose signature verifies against the key it
 presents — DEMO/DEBUG ONLY, equivalent to no authentication beyond possession

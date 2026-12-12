@@ -26,10 +26,10 @@
 //
 // # The golden rule
 //
-// Do NOT set tls.Config.CurvePreferences. When CurvePreferences is nil, Go
+// Leave tls.Config.CurvePreferences unset for Go's defaults. When nil, Go
 // uses its default group list, which includes the post-quantum hybrid
-// X25519MLKEM768 for TLS 1.3 (since Go 1.24). Setting CurvePreferences to an
-// explicit list of classical curves silently disables post-quantum key
+// X25519MLKEM768 for TLS 1.3 (since Go 1.24). Setting CurvePreferences to a
+// classical-only list silently disables post-quantum key
 // exchange. This package's ServerConfig/ClientConfig therefore never touch
 // CurvePreferences.
 //
@@ -170,16 +170,15 @@ func VersionName(v uint16) string {
 	}
 }
 
-// ServerConfig returns a *tls.Config for an HTTP(S) server that is as
-// quantum-safe as the Go standard library allows:
+// ServerConfig returns a *tls.Config for an HTTP(S) server using Go's
+// PQ-capable default group list:
 //
 //   - CurvePreferences is intentionally left nil so Go's defaults apply,
 //     which include the X25519MLKEM768 post-quantum hybrid for TLS 1.3.
-//     NEVER populate CurvePreferences with an explicit curve list unless you
-//     deliberately want to exclude post-quantum key exchange.
+//     An explicit classical-only list excludes post-quantum key exchange.
 //   - MinVersion is TLS 1.2 for compatibility. Post-quantum hybrid groups are
 //     TLS 1.3-only mechanisms; TLS 1.2 clients still connect (with classical
-//     key exchange). Use StrictServerConfig to require TLS 1.3.
+//     key exchange). Use StrictServerConfig to require PQ key exchange.
 //   - Certificates must contain the server's leaf certificate and chain.
 func ServerConfig(cert tls.Certificate) *tls.Config {
 	return &tls.Config{
@@ -190,13 +189,18 @@ func ServerConfig(cert tls.Certificate) *tls.Config {
 	}
 }
 
-// StrictServerConfig is like ServerConfig but requires TLS 1.3, the version
-// that carries the post-quantum hybrid key exchange. Use it when you control
-// all clients and want to guarantee quantum-safe key exchange (or fail).
+// StrictServerConfig requires TLS 1.3 and rejects negotiated classical
+// groups. Use it when you need PQ key exchange on every accepted connection.
 func StrictServerConfig(cert tls.Certificate) *tls.Config {
 	cfg := ServerConfig(cert)
 	cfg.MinVersion = tls.VersionTLS13
 	cfg.MaxVersion = tls.VersionTLS13
+	cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+		if !IsPostQuantumGroup(cs.CurveID) {
+			return fmt.Errorf("tlsq: negotiated non-post-quantum group %s", GroupInfo(cs.CurveID).Name)
+		}
+		return nil
+	}
 	return cfg
 }
 
@@ -219,12 +223,13 @@ func ClientConfig(serverName string, rootCAs *x509.CertPool, insecure bool) *tls
 // quantum-safe posture, for banners and CLI output.
 func Notice() string {
 	var b strings.Builder
-	b.WriteString("Quantum-safe TLS posture:\n")
+	b.WriteString("Post-quantum TLS capability:\n")
 	b.WriteString("  - Go's default TLS group list includes X25519MLKEM768,\n")
 	b.WriteString("    a hybrid of classical X25519 and post-quantum ML-KEM-768\n")
-	b.WriteString("    (FIPS 203), negotiated automatically on TLS 1.3 connections.\n")
-	b.WriteString("  - Keep tls.Config.CurvePreferences unset (nil). Setting an\n")
-	b.WriteString("    explicit list of curves disables post-quantum key exchange.\n")
+	b.WriteString("    (FIPS 203), offered automatically on TLS 1.3 connections.\n")
+	b.WriteString("  - Keep tls.Config.CurvePreferences unset (nil) for defaults.\n")
+	b.WriteString("    An explicit classical-only list disables PQ key exchange.\n")
+	b.WriteString("  - Inspect the negotiated group; TLS 1.3 alone does not require PQ.\n")
 	b.WriteString("  - Debug switch: GODEBUG=tlsmlkem=0 disables the hybrid group.\n")
 	return b.String()
 }

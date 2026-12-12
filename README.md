@@ -8,22 +8,25 @@
 [![Security](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/security.yml/badge.svg)](https://github.com/andrew-ships-stuff/go-post-quantum/actions/workflows/security.yml)
 [![pkg.go.dev](https://pkg.go.dev/badge/github.com/andrew-ships-stuff/go-post-quantum.svg)](https://pkg.go.dev/github.com/andrew-ships-stuff/go-post-quantum)
 
-**The one-stop toolkit for preparing Go services for the post-quantum era.**
+**Hands-on post-quantum cryptography examples for Go services.**
 
 A `gopq` cobra CLI, an importable `lib/` package suite, and three runnable
 service patterns — **REST**, **gRPC**, and **service-to-service channels** —
-secured with NIST-standardized post-quantum cryptography built **purely on the
-Go standard library**:
+using NIST-standardized post-quantum primitives from the Go standard library.
+The TLS demos offer PQ key exchange; inspect the negotiated group to confirm
+it on each connection. `pqchan` is an educational protocol; see
+[Security Notes](docs/Security-Notes.md) before deploying these patterns.
 
 | Primitive | Standard | Where it's used here |
 |---|---|---|
 | **ML-KEM-768/1024** (Kyber) | FIPS 203, `crypto/mlkem` | TLS hybrid key exchange; `pqchan` key establishment |
 | **ML-DSA-44/65/87** (Dilithium) | FIPS 204, `crypto/mldsa` | Response signing, gRPC request auth, `pqchan` mutual auth; optional ML-DSA-65 X.509 TLS certificates |
-| **X25519MLKEM768** | IANA group `0x11ec`, `crypto/tls` | Quantum-safe TLS, negotiated automatically (Go 1.24+) |
+| **X25519MLKEM768** | IANA group `0x11ec`, `crypto/tls` | PQ-capable TLS, offered by default (Go 1.24+); verify negotiation |
 | **HPKE (X-Wing default)** | RFC 9180 + draft-ietf-hpke-pq, `crypto/hpke` | `lib/hpke` — standardized public-key encryption; X-Wing (MLKEM768-X25519) hybrid suite |
 | **AES-256-GCM + HKDF-SHA256** | RFC 5116 / RFC 5869 | `pqchan` record protection, channel-key derivation |
 
-No cgo. No third-party crypto. One static binary.
+The default cryptographic path uses no cgo or third-party crypto. Release
+binaries are built with `CGO_ENABLED=0`.
 
 ## Contents
 
@@ -80,7 +83,7 @@ release procedure is documented in the
 
 # 4. Serve a quantum-safe REST API and inspect the negotiated group
 ./bin/gopq rest serve --addr :8443 &
-./bin/gopq check localhost:8443 --insecure
+./bin/gopq check localhost:8443 --insecure --require-pq
 ./bin/gopq rest call --url https://localhost:8443/pqinfo --insecure
 
 # 5. Serve quantum-safe gRPC and call it
@@ -99,14 +102,14 @@ Every command, flag, and sample output is documented in the
 
 ## Use it in your own projects
 
-The CLI is a demo surface; **the product is the `lib/` packages**. Import any
-package directly:
+The CLI is a demo surface; the `lib/` packages are importable building blocks.
+Import any package directly:
 
 ```
 github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
 ```
 
-Three patterns ship ready-made: a quantum-safe **REST** scaffold
+Three patterns ship as examples: a PQ-capable **REST** scaffold
 (`lib/restapi`), **gRPC** building blocks with optional ML-DSA request auth
 (`lib/grpcpq`), and the **`pqchan`** service-to-service channel
 (`lib/pqchan`) — plus the primitives (`lib/tlsq`, `lib/mlkemx`, `lib/pqsig`,
@@ -143,9 +146,9 @@ func demo() error {
 }
 ```
 
-And a quantum-safe REST server in a few lines (the golden rule: **never set
-`tls.Config.CurvePreferences`** — Go's defaults include the post-quantum
-hybrid):
+And a PQ-capable REST server in a few lines. Leave
+`tls.Config.CurvePreferences` unset to use Go's defaults, then verify the
+negotiated group:
 
 ```go
 import (

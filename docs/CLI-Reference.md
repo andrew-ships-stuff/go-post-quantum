@@ -14,8 +14,8 @@ gopq
 ├── check     TARGET               probe any TLS server's key exchange group
 ├── tlsconfig                      print the quantum-safe TLS configuration guide
 ├── bench                          PQ vs classical throughput on this machine
-├── rest      serve | call         quantum-safe REST API
-├── grpc      serve | call         quantum-safe gRPC (+ ML-DSA request auth)
+├── rest      serve | call         PQ-capable REST API
+├── grpc      serve | call         PQ-capable gRPC (+ ML-DSA request auth)
 ├── s2s       demo | serve | call  service-to-service PQ channel (pqchan)
 └── version                        toolchain + PQC support summary
 ```
@@ -106,13 +106,15 @@ ML-KEM demo — parameter set ML-KEM-768 (FIPS 203)
 Sizes: public=1184  ciphertext=1088  shared=32
 ```
 
-`gopq kem hybrid` runs the **exact construction TLS uses for
-X25519MLKEM768** ([`lib/hybrid`](Library-Guide.md)): the initiator posts X25519
+`gopq kem hybrid` runs an educational construction inspired by TLS's
+X25519MLKEM768 ([`lib/hybrid`](Library-Guide.md)): the initiator posts X25519
 + ML-KEM-768 public keys, the responder encapsulates and replies with an
 ephemeral X25519 key share + ciphertext, and both sides derive the same
 64-byte hybrid secret (`X25519 secret || ML-KEM secret`) — then expand it to
-direction-separated AES-256-GCM channel keys via HKDF. It ends by reminding
-you that in real TLS 1.3 this secret feeds the TLS key schedule, and that
+direction-separated AES-256-GCM channel keys via HKDF. The byte order differs
+from RFC 10024's TLS group; use `crypto/tls` for interoperable TLS. It ends by
+reminding you that in real TLS 1.3 a differently ordered secret feeds the TLS
+key schedule, and that
 `GODEBUG=tlsmlkem=0` disables the hybrid group.
 
 ## `gopq hpke` — hybrid public key encryption
@@ -194,7 +196,7 @@ gopq check TARGET [--ca-file CA.pem | --insecure] [--classical] [--require-pq] [
 ```
 
 `TARGET` is a URL (`https://host[:port]`), `host`, or `host:port` (default
-443; `http://` URLs default to 80). It dials with Go's **quantum-safe
+443; `http://` URLs default to 80). It dials with Go's **PQ-capable
 defaults** and reports what was negotiated; `--classical` dials a second time
 with an explicitly classical `CurvePreferences` list to demonstrate the
 fallback story; `--require-pq` exits 2 when no PQ group was negotiated
@@ -263,7 +265,7 @@ the ML-KEM keygen you pay is on the *client* side per connection, while
 servers only encapsulate (cheap). The bench verifies the negotiated group on
 every TLS iteration and fails loudly if the hybrid group is not actually used.
 
-## `gopq rest` — quantum-safe REST API
+## `gopq rest` — PQ-capable REST API
 
 | Subcommand | Flags (defaults) |
 |---|---|
@@ -276,8 +278,8 @@ validity, SANs for `localhost`/`127.0.0.1`/`::1`) and an ML-DSA-65 identity
 [`lib/restapi`](Library-Guide.md): `/`, `/pqinfo`, `/echo` (ML-DSA-signed),
 `/healthz`, `/.well-known/pq-policy`. Every response carries `X-PQ-Group`,
 `X-PQ-Post-Quantum`, `X-PQ-Cipher-Suite` headers and per-request server logs of
-the negotiated group. `--strict-tls13` requires TLS 1.3, which guarantees
-PQ-capable handshakes; `--no-sign` disables response signing.
+the negotiated group. `--strict-tls13` requires TLS 1.3 and rejects a
+classical negotiated group; `--no-sign` disables response signing.
 
 ```
 $ gopq rest call --url https://localhost:8443/pqinfo --insecure
@@ -299,18 +301,18 @@ signature** against the key it presents, and prints the verification result:
 pin or distribute server identities out-of-band — see
 [Security Notes](Security-Notes.md).)
 
-## `gopq grpc` — quantum-safe gRPC
+## `gopq grpc` — PQ-capable gRPC
 
 | Subcommand | Flags (defaults) |
 |---|---|
 | `serve` | `--addr :9443` `--cert-dir certs` `--auth` `--trusted-keys DIR` `--trust-any` |
 | `call` | `--addr localhost:9443` `--name Ada` `--stream` `--auth` `--cert-dir certs` |
 
-Two independent PQ protections (see [`lib/grpcpq`](Library-Guide.md) and the
+Two available PQ protections (see [`lib/grpcpq`](Library-Guide.md) and the
 [gRPC Request Auth](gRPC-Request-Auth.md) spec):
 
 1. **Transport**: gRPC over TLS 1.3 — grpc-go uses `crypto/tls` under the
-   hood, so `X25519MLKEM768` is negotiated automatically. Per-RPC interceptors
+   hood, so `X25519MLKEM768` is offered by default. Per-RPC interceptors
    extract the negotiated group from the connection state and return it inside
    every reply.
 2. **Application auth (`--auth`)**: callers sign `timestamp‖nonce‖method` with
@@ -323,7 +325,7 @@ Two independent PQ protections (see [`lib/grpcpq`](Library-Guide.md) and the
 
 ```
 $ gopq grpc call --addr localhost:9443 --name Ada
-reply: Hello, Ada! This greeting crossed a post-quantum secured channel.
+reply: Hello, Ada!
   key exchange:  X25519MLKEM768 (0x11ec) ✓
   cipher suite:  TLS_AES_128_GCM_SHA256
   TLS version:   TLS 1.3

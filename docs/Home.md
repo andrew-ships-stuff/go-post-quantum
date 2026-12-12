@@ -8,21 +8,24 @@
   absolute github.com blob URLs (repo-only files). Do not hand-edit the wiki.
 -->
 
-**The one-stop toolkit for preparing Go services for the post-quantum era.**
+**Hands-on post-quantum cryptography examples for Go services.**
 
 A `gopq` cobra CLI, an importable `lib/` package suite, and three runnable
 service patterns — **REST**, **gRPC**, and **service-to-service channels** —
-secured with NIST-standardized post-quantum cryptography built **purely on the
-Go standard library**:
+using NIST-standardized primitives from the Go standard library. TLS offers
+PQ key exchange by default; inspect each negotiated group to confirm it.
+`pqchan` is an educational protocol; read [Security Notes](Security-Notes.md)
+before deploying these patterns.
 
 | Primitive | Standard | Where it's used here |
 |---|---|---|
 | **ML-KEM-768/1024** (Kyber) | FIPS 203, `crypto/mlkem` | TLS hybrid key exchange; `pqchan` key establishment |
 | **ML-DSA-44/65/87** (Dilithium) | FIPS 204, `crypto/mldsa` | Response signing, gRPC request auth, `pqchan` mutual auth |
-| **X25519MLKEM768** | IANA group `0x11ec`, `crypto/tls` | Quantum-safe TLS, negotiated automatically (Go 1.24+) |
+| **X25519MLKEM768** | IANA group `0x11ec`, `crypto/tls` | PQ-capable TLS, offered by default (Go 1.24+); verify negotiation |
 | **AES-256-GCM + HKDF-SHA256** | RFC 5116 / RFC 5869 | `pqchan` record protection, channel-key derivation |
 
-No cgo. No third-party crypto. One static binary.
+The default cryptographic path uses no cgo or third-party crypto. Release
+binaries use `CGO_ENABLED=0`.
 
 ## Wiki map
 

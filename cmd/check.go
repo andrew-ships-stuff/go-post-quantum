@@ -192,8 +192,8 @@ func printProbeResult(address string, r *probeResult) {
 			fmt.Println("  → PQ key exchange negotiated; peer certificate was not verified")
 		}
 	} else if r.Version == "TLS 1.3" {
-		fmt.Println("  → TLS 1.3 but classical key exchange: the server or client disabled the PQ groups.")
-		fmt.Println("    Server-side fix: leave tls.Config.CurvePreferences unset (see `gopq tlsconfig`).")
+		fmt.Println("  → TLS 1.3 negotiated a classical key exchange group.")
+		fmt.Println("    Check both peers' supported groups and preferences (see `gopq tlsconfig`).")
 	} else {
 		fmt.Println("  → pre-TLS 1.3: post-quantum hybrid groups require TLS 1.3.")
 	}

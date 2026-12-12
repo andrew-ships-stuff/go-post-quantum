@@ -35,7 +35,7 @@ standard library:
 
   • ML-KEM-768/1024 (FIPS 203, formerly Kyber)  — post-quantum key encapsulation
   • ML-DSA-44/65/87 (FIPS 204, formerly Dilithium) — post-quantum signatures
-  • X25519MLKEM768 — the hybrid key exchange TLS 1.3 negotiates automatically
+  • X25519MLKEM768 — the hybrid key exchange Go offers by default for TLS 1.3
     in Go 1.24+ (and the standalone MLKEM1024 group in Go 1.27+)
   • HPKE (RFC 9180) — standardized public-key encryption; X-Wing hybrid
     (MLKEM768-X25519) is the default suite
@@ -44,16 +44,16 @@ Command tour:
 
   gopq keys gen         Generate ML-KEM and ML-DSA key material (PEM files)
   gopq kem demo         Run a full ML-KEM encapsulation/decapsulation round trip
-  gopq kem hybrid       Run the X25519 + ML-KEM-768 hybrid exchange (as TLS uses)
+  gopq kem hybrid       Inspect a custom X25519 + ML-KEM-768 hybrid exchange
   gopq hpke demo        Seal/open a message with HPKE (RFC 9180), X-Wing default
   gopq sig demo         Sign and verify a message with ML-DSA
   gopq check HOST       Probe any TLS server and report its key exchange group
   gopq tlsconfig        Print the quantum-safe TLS configuration guide
   gopq bench            Benchmark PQ vs classical primitives on this machine
 
-  gopq rest serve       Run a quantum-safe REST API (TLS 1.3 + hybrid PQ)
+  gopq rest serve       Run a PQ-capable REST API
   gopq rest call        Call it and inspect the negotiated post-quantum group
-  gopq grpc serve       Run a quantum-safe gRPC service
+  gopq grpc serve       Run a PQ-capable gRPC service
   gopq grpc call        Call it (optional ML-DSA request authentication)
   gopq s2s demo         Service-to-service PQ channel: full in-process demo
   gopq s2s serve/call   Run the service-to-service channel across processes

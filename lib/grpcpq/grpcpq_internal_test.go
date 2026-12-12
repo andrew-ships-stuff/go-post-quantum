@@ -104,43 +104,41 @@ func testNonce(b byte) []byte {
 
 func TestReplayCacheBasic(t *testing.T) {
 	c := freshCache()
-	if c.seen("a") {
+	if replay, full := c.seen("a"); replay || full {
 		t.Error("first seen(a) reported a duplicate")
 	}
-	if !c.seen("a") {
+	if replay, _ := c.seen("a"); !replay {
 		t.Error("second seen(a) not detected as replay")
 	}
-	if c.seen("b") {
+	if replay, full := c.seen("b"); replay || full {
 		t.Error("first seen(b) reported a duplicate")
 	}
 }
 
 func TestReplayCacheSweepDropsExpired(t *testing.T) {
 	c := newReplayCache(20*time.Millisecond, 1)
-	if c.seen("a") {
+	if replay, full := c.seen("a"); replay || full {
 		t.Fatal("first seen(a) reported a duplicate")
 	}
 	time.Sleep(30 * time.Millisecond) // "a" is now expired
-	if c.seen("b") {
+	if replay, full := c.seen("b"); replay || full {
 		t.Fatal("first seen(b) reported a duplicate")
 	}
-	// Inserting past max triggers a sweep: "a" (expired) must go, fresh "b" stays.
-	if c.seen("c") {
-		t.Fatal("first seen(c) reported a duplicate")
-	}
-	if c.seen("a") {
-		t.Error("expired entry survived the sweep")
-	}
-	if !c.seen("b") {
+	if replay, _ := c.seen("b"); !replay {
 		t.Error("fresh entry was dropped by the sweep")
 	}
 }
 
-func TestReplayCacheSweepKeepsFresh(t *testing.T) {
+func TestReplayCacheRejectsWhenFull(t *testing.T) {
 	c := newReplayCache(time.Hour, 1)
-	c.seen("a")
-	c.seen("b") // len > max triggers a sweep, but "a" is fresh and must stay
-	if !c.seen("a") {
+	_, _ = c.seen("a")
+	if replay, full := c.seen("b"); replay || !full {
+		t.Error("new key accepted into a full replay cache")
+	}
+	if len(c.entries) != 1 {
+		t.Errorf("cache size = %d, want 1", len(c.entries))
+	}
+	if replay, _ := c.seen("a"); !replay {
 		t.Error("fresh entry was dropped by the sweep")
 	}
 }
@@ -154,7 +152,7 @@ func TestReplayCacheConcurrentSingleWinner(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if !c.seen("shared") {
+			if replay, _ := c.seen("shared"); !replay {
 				mu.Lock()
 				firsts++
 				mu.Unlock()
