@@ -169,14 +169,15 @@ matrix): runs every fuzz target for 5m (configurable via the `fuzztime`
 dispatch input) and uploads the minimized crash regressions under
 `lib/*/testdata/fuzz/` as artifacts on failure. Read-only token; no secrets.
 
-**.github/workflows/release.yml** (maintainer-pushed `v*` tags only; never on
-pull requests): re-runs `make lint` + `go test ./...` as a gate on the tagged
-state, then `make release-dist` cross-compiles the static binaries and
-publishes them — with `checksums.txt` — to the GitHub Release via
-`gh release create --generate-notes --verify-tag`. This job holds the
-repository's only `contents: write` token (the documented AGENTS.md
-exception); because it can only run on tags that a maintainer pushed to
-`master`, untrusted code cannot reach it.
+**.github/workflows/release.yml** (pushes to protected `master` or
+maintainer-pushed `v*` tags; never on pull requests): selects the next
+version from the merged commit subjects, re-runs `make lint` and
+`go test ./...` as a gate, then `make release-dist` cross-compiles the
+static binaries and publishes them with `checksums.txt` to GitHub Releases.
+It creates the version tag at the tested commit. Manual tag pushes still use
+`--verify-tag`. This job holds the repository's only `contents: write`
+token (the documented AGENTS.md exception). It runs after a merge or a
+maintainer tag push, never with pull request code before merge.
 
 ## Cutting a release
 
@@ -185,6 +186,13 @@ Semver rules for this repository:
 - **The git tag is the single source of truth.** `cmd.Version` defaults to
   `dev`; `scripts/release.sh` injects the tag (plus commit and build date)
   via `-ldflags -X`. Untagged builds never claim a released version.
+- Every merge to `master` releases automatically. The workflow checks
+  commit subjects since the highest reachable `vMAJOR.MINOR.PATCH` tag.
+  A subject starting with lowercase `major:` takes precedence, then
+  lowercase `minor:`; otherwise the version increments PATCH. Prefix the
+  PR title before squash merging, since the title becomes the merged commit
+  subject. The workflow publishes binaries and generated release notes only
+  after its lint and Go tests pass. Other CI jobs run independently.
 - While the major version is **0**, breaking changes may land in MINOR
   releases — record them under `### Changed` / `### Removed` in
   `CHANGELOG.md` with a deprecation note. From **v1.0.0** on, strict semver
@@ -194,30 +202,25 @@ Semver rules for this repository:
   is pushed, `go install github.com/andrew-ships-stuff/go-post-quantum@vX.Y.Z`
   and pkg.go.dev resolve it — no publish step is needed for the library.
 
-Procedure:
+Normal procedure:
 
-1. Land all intended changes on `master` (CI green, including the Docker
-   integration job).
-2. Move the `[Unreleased]` section of `CHANGELOG.md` to a `## [X.Y.Z] - YYYY-MM-DD`
-   heading and add a fresh empty `[Unreleased]` section. If the release
-   changes public behavior, update the matching `docs/` wiki pages in the
-   same PR.
-3. Tag and push — the Release workflow does the rest:
-
-   ```sh
-   git checkout master && git pull
-   git tag -a vX.Y.Z -m "vX.Y.Z"
-   git push origin vX.Y.Z
-   ```
-
-4. Watch the Release workflow, then verify the published artifacts:
+1. Set the PR title prefix to `minor:` or `major:` when needed. Omit it
+   for a patch release. Keep `CHANGELOG.md` current in the PR if it records
+   public changes.
+2. Merge the PR after required checks pass. The push to `master` starts the
+   Release workflow, which chooses a version, builds artifacts, creates a
+   tag, and publishes the GitHub Release.
+3. Watch the Release workflow, then verify the published artifacts:
 
    ```sh
-   gh release view vX.Y.Z
+   gh release view
    # spot-check a checksum against a downloaded archive:
    sha256sum -c checksums.txt   # or: shasum -a 256 -c checksums.txt
    go install github.com/andrew-ships-stuff/go-post-quantum@vX.Y.Z
    ```
+
+For a manual release, a maintainer can still push a `vX.Y.Z` tag on a
+commit from `master`; the same workflow builds and publishes it.
 
 For a local dry run (builds the same artifacts without publishing):
 

@@ -8,9 +8,16 @@ While the major version is 0, breaking changes may arrive in MINOR releases
 with a deprecation note here; from `v1.0.0` onward the strict semver
 contract applies. See [docs/Development.md](docs/Development.md) for the
 release procedure — tags are the single source of truth for versions (the
-binary reports `dev` when built outside a tagged release).
+binary reports `dev` when built outside a tagged release). Merges to
+`master` create patch releases by default; `minor:` and `major:` commit
+subject prefixes select larger version bumps.
 
 ## [Unreleased]
+
+### Added
+
+- Automatic releases after merges to `master`: patch by default, or minor
+  and major versions when commit subjects start with `minor:` or `major:`.
 
 ## [0.1.0] - 2026-12-06
 

@@ -32,6 +32,7 @@ jobs:
           cache: true
       - run: make lint
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - run: go mod tidy -diff
       - run: go build ./...
 
