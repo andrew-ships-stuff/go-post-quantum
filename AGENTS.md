@@ -27,9 +27,9 @@ working tree.
   real AWS resources or commit generated keys, certificates, `.env` files, or
   audit output containing secrets.
 - Keep GitHub Actions tokens read-only except CodeQL's `security-events: write`
-  and the tag-triggered `release.yml` job's `contents: write` (documented
-  exception: it runs only on maintainer-pushed `v*` tags, never on
-  `pull_request`, solely to publish GitHub Releases).
+  and `release.yml`'s `contents: write` (documented exception: it runs only
+  on pushes to protected `master` or maintainer-pushed `v*` tags, never on
+  `pull_request`, to create release tags and publish GitHub Releases).
   Pin actions to reviewed commit SHAs and avoid privileged PR triggers such as
   `pull_request_target` for untrusted code.
 - Format with `gofmt`; run `make lint test security` and the Docker targets

@@ -65,8 +65,7 @@ Or skip the clone entirely — `go install github.com/andrew-ships-stuff/go-post
 builds the CLI at the latest release. Prebuilt static binaries for macOS
 (arm64/amd64), Linux (amd64/arm64/armv7), and Windows (amd64/arm64) are
 attached to every [GitHub Release](https://github.com/andrew-ships-stuff/go-post-quantum/releases)
-with SHA-256 checksums; versions follow the [CHANGELOG](CHANGELOG.md) and the
-release procedure is documented in the
+with SHA-256 checksums and generated release notes. Version rules are in the
 [Development wiki](docs/Development.md).
 
 ## 60-second tour

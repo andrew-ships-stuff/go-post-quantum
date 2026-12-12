@@ -42,6 +42,10 @@ to loopback and store demo keys and databases in named volumes.
 
 1. Create a branch from the latest `master`. Never commit or push directly to
    `master`; open a pull request targeting it.
+   Each squash merge starts a release workflow: prefix the PR title with `minor:`
+   for a compatible feature or `major:` for a breaking change. All other
+   titles produce a patch release. The prefix must be at the start of the
+   merged commit subject; use the exact lowercase spelling.
 2. Keep the importable implementation in `lib/` and the CLI and examples as
    small consumers of that library. Add tests for changed security behavior,
    protocol framing, trust decisions, and regression cases. When you change a
