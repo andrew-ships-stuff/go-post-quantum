@@ -12,7 +12,7 @@ cmd/            cobra CLI (thin layer over lib/)
 docs/           this wiki (source of truth; synced to the GitHub wiki)
 examples/       standalone Go, MySQL, AWS, peer, and liboqs programs
 deploy/         Dockerfiles, Compose files, nginx and MySQL configuration
-lib/            the importable product (see Library Guide)
+lib/            importable building blocks (see Library Guide)
 gen/            protoc-generated gRPC stubs (committed)
 proto/          .proto sources (proto/greeter/v1/greeter.proto)
 assets/         repo logo

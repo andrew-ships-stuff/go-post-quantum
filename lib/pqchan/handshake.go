@@ -325,6 +325,10 @@ func (o *Options) serverHandshake(ctx context.Context, conn net.Conn) (*Conn, er
 	if err != nil {
 		return nil, err
 	}
+	// A handshake timeout must not limit the lifetime of an established channel.
+	if err := conn.SetDeadline(time.Time{}); err != nil {
+		return nil, fmt.Errorf("pqchan: clear handshake deadline: %w", err)
+	}
 
 	info := HandshakeInfo{
 		Role:                      RoleServer.String(),
@@ -401,6 +405,9 @@ func (o *Options) clientHandshake(ctx context.Context, conn net.Conn) (*Conn, er
 	c2sKey, s2cKey, err := deriveChannelKeys(th[:], secret)
 	if err != nil {
 		return nil, err
+	}
+	if err := conn.SetDeadline(time.Time{}); err != nil {
+		return nil, fmt.Errorf("pqchan: clear handshake deadline: %w", err)
 	}
 
 	info := HandshakeInfo{

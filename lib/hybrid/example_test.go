@@ -10,8 +10,8 @@ import (
 	"github.com/andrew-ships-stuff/go-post-quantum/lib/hybrid"
 )
 
-// ExampleNewInitiator walks the full X25519MLKEM768 construction — the exact
-// key exchange TLS 1.3 uses — with every byte visible: the initiator posts
+// ExampleNewInitiator walks this package's X25519 + ML-KEM construction with
+// every byte visible. Its serialization differs from TLS 1.3: the initiator posts
 // its hybrid public key, the responder encapsulates to the ML-KEM half and
 // answers with an ephemeral X25519 key plus ciphertext, both sides end up
 // with the same 64-byte secret, and HKDF expands it into direction-separated
@@ -21,7 +21,7 @@ func ExampleNewInitiator() {
 	if err != nil {
 		panic(err)
 	}
-	pub := initiator.Public() // what a TLS client posts in its KeyShare
+	pub := initiator.Public() // this package's public key, not a TLS KeyShare
 
 	share, serverSecret, err := hybrid.NewResponder().Handle(pub)
 	if err != nil {

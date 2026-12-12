@@ -27,8 +27,8 @@ var kemDemoCmd = &cobra.Command{
   2. Encaps    — anyone with the public key produces a ciphertext + shared secret
   3. Decaps    — the secret key holder recovers the same shared secret
 
-This is exactly the primitive behind TLS's X25519MLKEM768 hybrid group
-(try ` + "`gopq kem hybrid`" + ` to see the full hybrid construction).`,
+This is the ML-KEM primitive used by TLS's X25519MLKEM768 hybrid group
+(try ` + "`gopq kem hybrid`" + ` to see an educational hybrid construction).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		set, err := mlkemx.ParseSet(kemSetFlag)
 		if err != nil {
@@ -72,19 +72,19 @@ This is exactly the primitive behind TLS's X25519MLKEM768 hybrid group
 
 var kemHybridCmd = &cobra.Command{
 	Use:   "hybrid",
-	Short: "Run the X25519 + ML-KEM-768 hybrid exchange used by TLS 1.3",
-	Long: `Demonstrates the hybrid key exchange that Go's crypto/tls negotiates
-automatically as X25519MLKEM768 (IANA group 0x11ec) on TLS 1.3 connections.
+	Short: "Inspect an educational X25519 + ML-KEM-768 exchange",
+	Long: `Demonstrates an X25519 + ML-KEM-768 exchange inspired by TLS's
+X25519MLKEM768 group. This demo uses an X25519-first byte order, unlike the
+RFC 10024 TLS group; use crypto/tls for interoperable TLS.
 
 The construction combines:
   • X25519 elliptic-curve Diffie-Hellman (classical, fast, battle-tested)
   • ML-KEM-768 key encapsulation (post-quantum, FIPS 203)
 
-The session secret is secure if EITHER component remains secure — this is
-why NIST, the IETF, Cloudflare, and Google all ship hybrids. See lib/hybrid
-for the inspectable implementation.`,
+The helper demonstrates the two primitives and a simple combiner. It is not
+an authenticated channel or TLS wire format. See lib/hybrid for details.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		fmt.Println("Hybrid X25519MLKEM768 exchange (lib/hybrid)")
+		fmt.Println("Hybrid X25519 + ML-KEM-768 exchange (lib/hybrid custom format)")
 		fmt.Println()
 
 		initiator, err := hybrid.NewInitiator()
@@ -126,7 +126,7 @@ for the inspectable implementation.`,
 		fmt.Println("  derived channel keys: client→server + server→client AES-256-GCM AEADs ✓")
 		fmt.Println()
 
-		fmt.Println("Note: in real TLS 1.3 this secret feeds the TLS key schedule;")
+		fmt.Println("Note: TLS 1.3 uses a different byte order and key schedule;")
 		fmt.Println("      the GODEBUG=tlsmlkem=0 switch disables the hybrid group.")
 		return nil
 	},

@@ -7,7 +7,7 @@
 //     grpc-go uses crypto/tls under the hood, Go 1.24+ automatically offers
 //     the X25519MLKEM768 hybrid post-quantum key exchange (ML-KEM-768 +
 //     X25519) on every TLS 1.3 connection — no gRPC-specific configuration
-//     is needed, and none should disable it (never set CurvePreferences).
+//     is needed. Leave CurvePreferences unset for Go's defaults.
 //     The interceptors in this package surface the negotiated group per RPC
 //     so you can observe and assert PQ negotiation.
 //
@@ -19,7 +19,7 @@
 //     signature). This gives you post-quantum *service identity* on top of
 //     the post-quantum transport — the same pattern a zero-trust service
 //     mesh would use, with signatures that stay secure against quantum
-//     computers.
+//     computers. The transport is PQ only when a PQ group is negotiated.
 //
 // Usage (server):
 //
@@ -231,8 +231,8 @@ type discardWriter struct{}
 
 func (discardWriter) Write(p []byte) (int, error) { return len(p), nil }
 
-// replayCache remembers seen nonces to prevent replay attacks within a
-// bounded window. It is intentionally simple: a map with periodic sweeps.
+// replayCache remembers seen nonces in a bounded map. When full, it removes
+// expired entries and rejects new requests until capacity is available.
 type replayCache struct {
 	mu      sync.Mutex
 	entries map[string]time.Time
@@ -244,12 +244,13 @@ func newReplayCache(ttl time.Duration, max int) *replayCache {
 	return &replayCache{entries: make(map[string]time.Time), ttl: ttl, max: max}
 }
 
-// seen reports whether key was already used, otherwise records it.
-func (c *replayCache) seen(key string) bool {
+// seen reports whether key was already used or the cache is full, otherwise
+// records it. A full cache fails closed so an old nonce cannot be replayed.
+func (c *replayCache) seen(key string) (replay, full bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := time.Now()
-	if len(c.entries) > c.max {
+	if len(c.entries) >= c.max {
 		for k, t := range c.entries {
 			if now.Sub(t) > c.ttl {
 				delete(c.entries, k)
@@ -257,10 +258,13 @@ func (c *replayCache) seen(key string) bool {
 		}
 	}
 	if _, dup := c.entries[key]; dup {
-		return true
+		return true, false
+	}
+	if len(c.entries) >= c.max {
+		return false, true
 	}
 	c.entries[key] = now
-	return false
+	return false, false
 }
 
 // authPayload builds the canonical signed payload:
@@ -369,8 +373,10 @@ func verifyAuthMetadata(ctx context.Context, method string, opts AuthOptions, ca
 	}
 
 	replayKey := pub.Fingerprint() + "|" + nonceHex + "|" + tsStr
-	if cache.seen(replayKey) {
+	if replay, full := cache.seen(replayKey); replay {
 		return fmt.Errorf("grpcpq: replayed request detected")
+	} else if full {
+		return fmt.Errorf("grpcpq: replay cache full")
 	}
 
 	opts.Logger.Printf("grpcpq: ML-DSA auth ok for %s from key %s", method, pub.Fingerprint())

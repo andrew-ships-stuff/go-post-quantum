@@ -3,7 +3,7 @@
 // mechanism standardized by NIST in FIPS 203.
 //
 // ML-KEM is the post-quantum workhorse of modern TLS: the X25519MLKEM768
-// hybrid group (negotiated automatically by Go 1.24+) is built from ML-KEM-768
+// hybrid group (offered by default by Go 1.24+) is built from ML-KEM-768
 // plus classical X25519. It is also usable standalone, for example in
 // application-level key establishment between services (see lib/pqchan).
 //

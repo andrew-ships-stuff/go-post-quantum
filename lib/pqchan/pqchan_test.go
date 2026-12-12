@@ -132,6 +132,56 @@ func TestHandshakeAndMessaging(t *testing.T) {
 	t.Logf("client handshake info:\n%s", client.Info())
 }
 
+func TestHandshakeDeadlineDoesNotExpireChannel(t *testing.T) {
+	serverKP := testIdentity(t)
+	clientKP := testIdentity(t)
+	const handshakeTimeout = time.Second
+	l, err := pqchan.Listen("127.0.0.1:0", pqchan.Options{
+		Identity: serverKP, Trust: pqchan.TrustKeys(clientKP.Public()),
+		HandshakeTimeout: handshakeTimeout,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	type result struct {
+		conn *pqchan.Conn
+		err  error
+	}
+	accepted := make(chan result, 1)
+	go func() {
+		conn, err := l.Accept()
+		accepted <- result{conn, err}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), handshakeTimeout)
+	defer cancel()
+	client, err := pqchan.Dial(ctx, l.Addr().String(), pqchan.Options{
+		Identity: clientKP, Trust: pqchan.TrustKeys(serverKP.Public()),
+		HandshakeTimeout: handshakeTimeout,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	server := <-accepted
+	if server.err != nil {
+		t.Fatal(server.err)
+	}
+	defer server.conn.Close()
+	// Both peers' handshake deadlines have now passed. Records must still work.
+	time.Sleep(handshakeTimeout + 50*time.Millisecond)
+	if err := client.Send(ping{Msg: "after timeout"}); err != nil {
+		t.Fatalf("client send after handshake timeout: %v", err)
+	}
+	var got ping
+	if err := server.conn.Recv(&got); err != nil {
+		t.Fatalf("server recv after handshake timeout: %v", err)
+	}
+	if got.Msg != "after timeout" {
+		t.Fatalf("message = %q", got.Msg)
+	}
+}
+
 func TestUntrustedPeerRejected(t *testing.T) {
 	serverKP := testIdentity(t)
 	clientKP := testIdentity(t)

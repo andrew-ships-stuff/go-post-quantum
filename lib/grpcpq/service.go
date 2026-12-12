@@ -44,7 +44,7 @@ func (s *GreeterServer) SayHello(ctx context.Context, req *greeterv1.HelloReques
 		name = "quantum traveler"
 	}
 	reply := &greeterv1.HelloReply{
-		Message: fmt.Sprintf("Hello, %s! This greeting crossed a post-quantum secured channel.", name),
+		Message: fmt.Sprintf("Hello, %s!", name),
 	}
 	if info, ok := PQInfoFromContext(ctx); ok {
 		reply.Pq = pqInfoToProto(info)
@@ -70,7 +70,7 @@ func (s *GreeterServer) StreamGreetings(req *greeterv1.HelloRequest, stream gree
 	}
 	for i := 1; i <= count; i++ {
 		if err := stream.Send(&greeterv1.HelloReply{
-			Message: fmt.Sprintf("Greeting %d/%d for %s — still quantum-safe.", i, count, name),
+			Message: fmt.Sprintf("Greeting %d/%d for %s", i, count, name),
 			Pq:      pq,
 		}); err != nil {
 			return status.Errorf(codes.Internal, "send: %v", err)

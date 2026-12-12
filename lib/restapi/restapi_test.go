@@ -429,7 +429,7 @@ func TestEchoSignatureTamperDetection(t *testing.T) {
 		{
 			name:   "wrong sign context",
 			mutate: func(r *restapi.EchoResponse) { r.Context = "some-other/protocol/v1" },
-			want:   "verification failed",
+			want:   "unexpected signature context",
 		},
 		{
 			name:   "unsigned response",
@@ -452,6 +452,30 @@ func TestEchoSignatureTamperDetection(t *testing.T) {
 				t.Errorf("error = %q, want it to contain %q", err.Error(), tc.want)
 			}
 		})
+	}
+}
+
+func TestEchoSignatureRejectsValidOtherProtocolSignature(t *testing.T) {
+	h, kp := newHandlerServer(t, true)
+	w := do(t, h, http.MethodPost, "/echo", `{"message":"hello pq"}`)
+	var resp restapi.EchoResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	nonce, err := hex.DecodeString(resp.Nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := append(nonce, []byte(resp.Echo)...)
+	const otherContext = "some-other/protocol/v1"
+	sig, err := kp.Sign(payload, otherContext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Signature = base64.StdEncoding.EncodeToString(sig)
+	resp.Context = otherContext
+	if _, err := restapi.VerifyEchoSignature(&resp); err == nil {
+		t.Fatal("accepted a valid signature from another protocol")
 	}
 }
 

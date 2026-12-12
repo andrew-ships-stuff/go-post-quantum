@@ -71,14 +71,15 @@ Signatures are computed over the payload with the signature field removed (the
   wire bytes of hello1 (minus its length prefix) followed by hello2 minus the
   signature. This binds the server's response to the client's exact offer.
 
-The server verifies the client's identity **before** doing any expensive
-crypto, so untrusted peers cannot burn CPU.
+The server verifies the client's signature before persisting a TOFU pin or
+starting the hybrid key exchange. Signature verification itself costs CPU;
+deployments should apply ordinary connection and rate limits.
 
 ## Key schedule
 
 The hybrid secret is 64 bytes: `X25519 ECDH output || ML-KEM shared secret`
-(the same construction as TLS's X25519MLKEM768, implemented in
-[`lib/hybrid`](Library-Guide.md)). Channel keys are derived with HKDF-SHA256
+(the custom order used by [`lib/hybrid`](Library-Guide.md), which differs from
+RFC 10024's TLS X25519MLKEM768 group). Channel keys are derived with HKDF-SHA256
 (RFC 5869), mirroring the spirit of the TLS 1.3 key schedule:
 
 ```

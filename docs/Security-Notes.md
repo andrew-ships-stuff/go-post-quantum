@@ -7,7 +7,7 @@ pattern in production.
 ## The posture in one paragraph
 
 Session quantum-safety in TLS comes from the **key exchange** (the
-X25519MLKEM768 hybrid, negotiated automatically), not from the certificate
+X25519MLKEM768 hybrid, when negotiated), not from the certificate
 signature. Application-layer data that needs post-quantum *authenticity* is
 additionally signed with ML-DSA (REST `/echo`, gRPC request auth, pqchan
 handshake). The default demo certificate is classical ECDSA; Go 1.27 also
@@ -58,7 +58,9 @@ resumption, no ALPN, no public PKI).
 - **gRPC auth allowlists are fingerprints**, loaded from `*.pub` PEM files
   (`TrustedKeysFromDirectory`). Distribute them out-of-band; the protocol
   authenticates *who signed*, not *who the key belongs to* — bind keys to
-  services through your provisioning channel.
+  services through your provisioning channel. The signature covers metadata
+  (`timestamp`, `nonce`, method), not the request body; TLS protects the body
+  only until its termination point.
 - **REST `/echo` carries the signing public key in the response** for demo
   convenience. Real deployments must pin or distribute server identities
   out-of-band and compare fingerprints (`restapi.VerifyEchoSignature` returns
@@ -80,7 +82,7 @@ resumption, no ALPN, no public PKI).
 - **Replay and reordering**: pqchan records are sequence-bound per direction
   (sequence number is GCM AAD and must match the expected counter exactly);
   gRPC auth adds timestamp skew bounds (default 60 s) and a nonce replay
-  cache (TTL 5 min, 8,192 entries).
+  cache (TTL 5 min, 8,192 entries) that rejects new requests if full.
 - **TOFU pins only authenticated handshakes**: pqchan verifies each ML-DSA
   handshake signature before persisting a first-use identity. A TOFU file
   accepts one peer and rejects replacement identities.

@@ -1,9 +1,9 @@
-// Package restapi provides a ready-to-use, post-quantum hardened REST/HTTP
+// Package restapi provides a PQ-capable REST/HTTP
 // service scaffold built on the Go standard library.
 //
 // It wires together:
 //
-//   - quantum-safe TLS (lib/tlsq): Go's default group list negotiates the
+//   - PQ-capable TLS (lib/tlsq): Go's default group list offers the
 //     X25519MLKEM768 hybrid post-quantum key exchange on TLS 1.3 connections.
 //     The package deliberately never sets CurvePreferences.
 //   - per-request PQ introspection: every request's negotiated group and
@@ -116,7 +116,7 @@ func (s *Server) Handler() http.Handler { return s.srv.Handler }
 // ListenAndServe starts the HTTPS server. Certificates must be present in
 // opts.Cert; no file-based certificate loading is performed here.
 func (s *Server) ListenAndServe() error {
-	s.logger.Printf("restapi: listening on %s (TLS, quantum-safe defaults)", s.opts.Addr)
+	s.logger.Printf("restapi: listening on %s (TLS, PQ-capable defaults)", s.opts.Addr)
 	err := s.srv.ListenAndServeTLS("", "")
 	if err == http.ErrServerClosed {
 		return nil
@@ -206,7 +206,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	line := "go-post-quantum REST example — this response traveled over a quantum-safe TLS connection.\n"
+	line := "go-post-quantum REST example.\n"
 	if r.TLS != nil {
 		info := tlsq.Inspect(r.TLS)
 		line += fmt.Sprintf("\nNegotiated key exchange: %s (group 0x%x) — post-quantum: %t\n",
@@ -318,6 +318,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // compare the fingerprint against an out-of-band trusted value (the response
 // carries the key for demo convenience; real deployments pin keys).
 func VerifyEchoSignature(resp *EchoResponse) (fingerprint string, err error) {
+	if resp == nil {
+		return "", fmt.Errorf("restapi: nil response")
+	}
 	if !resp.Signed {
 		return "", fmt.Errorf("restapi: response is not signed")
 	}
@@ -338,7 +341,10 @@ func VerifyEchoSignature(resp *EchoResponse) (fingerprint string, err error) {
 		return "", fmt.Errorf("restapi: decode nonce: %w", err)
 	}
 	payload := append(append([]byte{}, nonce...), []byte(resp.Echo)...)
-	if err := pub.Verify(payload, sig, resp.Context); err != nil {
+	if resp.Context != EchoSignContext {
+		return "", fmt.Errorf("restapi: unexpected signature context %q", resp.Context)
+	}
+	if err := pub.Verify(payload, sig, EchoSignContext); err != nil {
 		return "", fmt.Errorf("restapi: signature verification failed: %w", err)
 	}
 	return pub.Fingerprint(), nil

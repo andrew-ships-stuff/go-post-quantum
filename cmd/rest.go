@@ -21,7 +21,7 @@ import (
 
 var restCmd = &cobra.Command{
 	Use:   "rest",
-	Short: "Quantum-safe REST API service (TLS 1.3 + X25519MLKEM768 hybrid)",
+	Short: "REST API demonstrating post-quantum capable TLS",
 }
 
 var (
@@ -33,12 +33,12 @@ var (
 
 var restServeCmd = &cobra.Command{
 	Use:   "serve",
-	Short: "Run the quantum-safe REST API server",
-	Long: `Starts an HTTPS server with Go's quantum-safe TLS defaults:
+	Short: "Run the REST API demo server",
+	Long: `Starts an HTTPS server with Go's post-quantum capable TLS defaults:
 
-  • TLS 1.3 clients automatically negotiate X25519MLKEM768 (hybrid
-    ML-KEM-768 + X25519) — the post-quantum key exchange.
-  • CurvePreferences is never set, so PQ stays enabled.
+  • TLS 1.3 clients can negotiate X25519MLKEM768 (hybrid ML-KEM-768
+    + X25519). Use --strict-tls13 to reject classical key exchange.
+  • CurvePreferences is unset, so Go offers its default PQ groups.
   • A self-signed certificate is bootstrapped into the cert dir on first run.
   • An ML-DSA-65 identity is bootstrapped for /echo response signing.
 
@@ -51,7 +51,7 @@ Try it:
   # in another terminal (modern browsers & Go/curl-with-BoringSSL clients
   # negotiate the PQ group; stock curl on this machine may not):
   gopq rest call --url https://localhost:8443/pqinfo --insecure
-  gopq check localhost:8443 --insecure`,
+  gopq check localhost:8443 --insecure --require-pq`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		certFile, keyFile, created, err := tlsq.EnsureCertFiles(restCertDir,
 			[]string{"localhost"}, []string{"127.0.0.1", "::1"}, 90*24*time.Hour)
@@ -246,7 +246,7 @@ func loadOrCreateIdentity(path, set string) (*pqsig.KeyPair, error) {
 func init() {
 	restServeCmd.Flags().StringVar(&restAddr, "addr", ":8443", "listen address")
 	restServeCmd.Flags().StringVar(&restCertDir, "cert-dir", "certs", "directory for TLS cert + identity")
-	restServeCmd.Flags().BoolVar(&restStrict, "strict-tls13", false, "require TLS 1.3 (guarantees PQ-capable handshakes)")
+	restServeCmd.Flags().BoolVar(&restStrict, "strict-tls13", false, "require TLS 1.3 and a PQ negotiated group")
 	restServeCmd.Flags().BoolVar(&restNoSign, "no-sign", false, "disable ML-DSA response signing on /echo")
 
 	restCallCmd.Flags().StringVar(&restCallURL, "url", "https://localhost:8443/pqinfo", "endpoint URL")

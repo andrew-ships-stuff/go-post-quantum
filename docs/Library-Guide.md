@@ -1,7 +1,7 @@
 # Library Guide (`lib/`)
 
-The CLI is a demo surface; **the product is the `lib/` packages**. Import any
-package directly:
+The CLI is a demo surface; the `lib/` packages are importable building blocks.
+Import any package directly:
 
 ```
 github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
@@ -12,7 +12,7 @@ github.com/andrew-ships-stuff/go-post-quantum/lib/<pkg>
 | **`lib/tlsq`** | Quantum-safe `tls.Config` builders (`ServerConfig`, `StrictServerConfig`, `ClientConfig` — CurvePreferences *never* set), connection inspection (`Inspect`, `InspectHTTP`, group naming incl. the historical `0x6399`), self-signed cert bootstrap (`SelfSigned`, `EnsureCertFiles`), fingerprints |
 | **`lib/mlkemx`** | Ergonomic ML-KEM (FIPS 203): parameter sets, key generation, encaps/decaps, PEM serialization, sizes |
 | **`lib/pqsig`** | Ergonomic ML-DSA (FIPS 204): sets, key pairs from seeds, context-bound sign/verify, PEM, fingerprints |
-| **`lib/hybrid`** | The X25519MLKEM768 construction as an explicit, inspectable API (Initiator/Responder/KeyShare + HKDF channel keys) — for understanding or building custom protocols |
+| **`lib/hybrid`** | Inspectable X25519 + ML-KEM exchange with custom byte order (Initiator/Responder/KeyShare + HKDF channel keys) — for understanding or building custom protocols; not TLS wire compatible |
 | **`lib/hpke`** | Hybrid Public Key Encryption (RFC 9180 + draft-ietf-hpke-pq) over the stdlib `crypto/hpke`: named suite presets (X-Wing default), PEM keys, one-shot Seal/Open + stateful sessions, exporters, RFC/draft KATs |
 | **`lib/pqchan`** | The service-to-service PQ channel: mutual ML-DSA auth, hybrid ML-KEM+X25519 handshake, HKDF key schedule, AES-GCM records with sequence binding, explicit/TOFU trust, `Conn.Send/Recv` JSON messaging |
 | **`lib/restapi`** | Ready REST scaffold: PQ headers + logging, `/pqinfo`, ML-DSA-signed `/echo`, `/.well-known/pq-policy`, signature verification helper |
@@ -70,7 +70,7 @@ package is how you apply them.
 | API | Notes |
 |---|---|
 | `ServerConfig(cert)` | `MinVersion` TLS 1.2, `CurvePreferences` deliberately unset |
-| `StrictServerConfig(cert)` | Same, but TLS 1.3-only → every handshake is PQ-capable (or fails) |
+| `StrictServerConfig(cert)` | Requires TLS 1.3 and rejects classical negotiated groups |
 | `ClientConfig(serverName, rootCAs, insecure)` | Client config on Go defaults; `insecure` is demo-only |
 | `Inspect(cs *tls.ConnectionState)` | `Connection` summary: version, cipher suite, group (name/ID/construction/`PostQuantum`), SNI, ALPN, peer cert fingerprint |
 | `InspectHTTP(r *http.Request)` | Same, from a served/handled request's `r.TLS` |
@@ -136,10 +136,12 @@ signer := kp.Signer()                             // crypto.Signer for x509/JWT 
 - `Fingerprint(data)` and `RandomNonce(n)` are exported helpers used by the
   auth protocols.
 
-## `lib/hybrid` — X25519MLKEM768 as an inspectable API
+## `lib/hybrid` — inspectable X25519 + ML-KEM key exchange
 
-The exact construction TLS 1.3 uses for its hybrid group, with every byte
-visible. Wire sizes: X25519 public 32, ML-KEM-768 public 1184, ciphertext
+An educational hybrid using the same two primitives as TLS 1.3, with every
+byte visible. Its X25519-first serialization and shared-secret order differ
+from RFC 10024's X25519MLKEM768 group; use `crypto/tls` for interoperable TLS.
+Wire sizes: X25519 public 32, ML-KEM-768 public 1184, ciphertext
 1088, key share 1120 (32 + 1088), combined secret 64 (`X25519 || ML-KEM`).
 
 ```go
@@ -153,8 +155,8 @@ c2s, s2c, _ := hybrid.DeriveChannelKeys(clientSecret, "my-protocol/v1")
 // → two direction-separated AES-256-GCM AEADs via HKDF-SHA256
 ```
 
-`ParseKeyShare` deserializes a 1120-byte responder key share. In real TLS 1.3
-the secret feeds the TLS key schedule instead of `DeriveChannelKeys`; the
+`ParseKeyShare` deserializes this package's 1120-byte responder key share. In
+real TLS 1.3 a differently ordered secret feeds the TLS key schedule; the
 helper exists for application-level protocols built on a hybrid secret
 (`lib/pqchan` uses the same idea with its own key schedule).
 
@@ -239,9 +241,9 @@ fmt.Print(conn.Info().String())  // full handshake transcript for logs
 cert, _ := tlsq.LoadCert(certFile, keyFile)
 srv, _ := restapi.NewServer(restapi.Options{
     Addr:     ":8443",
-    Cert:     cert,          // TLS 1.3 clients get X25519MLKEM768 automatically
+    Cert:     cert,          // TLS 1.3 clients can negotiate X25519MLKEM768
     Identity: kp,            // *pqsig.KeyPair → ML-DSA-signed /echo (optional)
-    // StrictTLS13: true,   // require TLS 1.3 → guarantee PQ-capable handshakes
+    // StrictTLS13: true,   // require a negotiated PQ group or fail
     // Logger: ..., ReadHeaderTimeout: 5 * time.Second,
 })
 log.Fatal(srv.ListenAndServe())

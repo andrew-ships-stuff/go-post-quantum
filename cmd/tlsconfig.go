@@ -28,7 +28,7 @@ var tlsConfigCmd = &cobra.Command{
    TLS 1.3. Go 1.27 adds crypto/mldsa signatures, the public
    ConnectionState.CurveID field, and the standalone MLKEM1024 group.
 
-2. Do NOT set tls.Config.CurvePreferences.
+2. Leave tls.Config.CurvePreferences unset for Go's defaults.
 
    nil (unset)  → Go's defaults apply, INCLUDING X25519MLKEM768. ✓
    explicit []  → your list replaces the defaults; if it names only
@@ -41,7 +41,8 @@ var tlsConfigCmd = &cobra.Command{
 3. TLS 1.3 is where PQ lives. The hybrid groups are TLS 1.3 mechanisms
    (RFC 8446 key shares). TLS 1.2 connections still work, with classical
    key exchange. Keep MinVersion at TLS 1.2 for compatibility, or set
-   MinVersion=MaxVersion=TLS 1.3 to *require* PQ-capable handshakes.
+   MinVersion=MaxVersion=TLS 1.3 to require a PQ-capable handshake. To
+   require an actual PQ group, also reject classical groups after negotiation.
 
 4. Inspect what happened. Go 1.27 exposes the negotiated group directly:
 
@@ -73,13 +74,10 @@ var tlsConfigCmd = &cobra.Command{
 	}
 	log.Fatal(srv.ListenAndServeTLS(certFile, keyFile))
 
-STRICT VARIANT (require TLS 1.3 → require PQ-capable handshakes):
+STRICT VARIANT (require a negotiated PQ group):
 
-	cfg := &tls.Config{
-		Certificates: []tls.Certificate{cert},
-		MinVersion:   tls.VersionTLS13,
-		MaxVersion:   tls.VersionTLS13,
-	}
+	cfg := tlsq.StrictServerConfig(cert)
+	// Its VerifyConnection callback rejects classical negotiated groups.
 
 WRONG (disables post-quantum key exchange):
 

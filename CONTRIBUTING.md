@@ -48,9 +48,11 @@ to loopback and store demo keys and databases in named volumes.
    wire parser (pqchan framing/handshake, gRPC auth metadata, key decoding),
    add or extend the matching fuzz target and run `make fuzz` — see the
    Fuzzing section of [docs/Development.md](docs/Development.md).
-3. Keep `tls.Config.CurvePreferences` unset unless a test deliberately proves
-   classical fallback. Validate the negotiated TLS group or MySQL session
-   status before claiming a connection is post-quantum.
+3. Keep `tls.Config.CurvePreferences` unset for normal Go defaults unless a
+   test deliberately proves classical fallback. TLS 1.3 alone does not
+   guarantee a PQ group: validate the negotiated TLS group or MySQL session
+   status before claiming a connection is post-quantum. `tlsq.StrictServerConfig`
+   rejects classical negotiated groups.
 4. Do not add private keys, generated certificates, real credentials, or
    account-specific endpoints. The optional liboqs path stays behind the
    `liboqs` build tag so the default build remains free of cgo.

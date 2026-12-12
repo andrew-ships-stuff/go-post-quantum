@@ -71,7 +71,7 @@ see the [pqstatus project](https://getpqstatus.github.io/pqstatus/).
 
 ## The golden rule
 
-> **Never set `tls.Config.CurvePreferences`.**
+> **Leave `tls.Config.CurvePreferences` unset for Go's defaults.**
 > When it's `nil`, Go's default group list includes the post-quantum hybrid.
 > An explicit list of classical curves silently disables post-quantum key
 > exchange. `gopq tlsconfig` prints the full guide; `gopq check --classical`
@@ -90,7 +90,7 @@ exchange (replacing the Go 1.23 experimental `X25519Kyber768Draft00`, curve ID
 signatures, the public `ConnectionState.CurveID` field, and the standalone
 `MLKEM1024` group.
 
-### 2. Do NOT set `tls.Config.CurvePreferences`
+### 2. Leave `tls.Config.CurvePreferences` unset for defaults
 
 ```
 nil (unset)  → Go's defaults apply, INCLUDING X25519MLKEM768. ✓
@@ -106,8 +106,9 @@ unset is clearer and future-proof.
 
 The hybrid groups are TLS 1.3 mechanisms (RFC 8446 key shares). TLS 1.2
 connections still work, with classical key exchange. Keep `MinVersion` at TLS
-1.2 for compatibility, or set `MinVersion=MaxVersion=TLS 1.3` to *require*
-PQ-capable handshakes.
+1.2 for compatibility. TLS 1.3 is PQ-capable, but a peer may still negotiate
+a classical group. To require PQ, inspect and reject a classical negotiated
+group, as `tlsq.StrictServerConfig` does.
 
 ### 4. Inspect what happened
 
@@ -146,14 +147,11 @@ srv := &http.Server{
 log.Fatal(srv.ListenAndServeTLS(certFile, keyFile))
 ```
 
-### Strict variant (require TLS 1.3 → require PQ-capable handshakes)
+### Strict variant (require a negotiated PQ group)
 
 ```go
-cfg := &tls.Config{
-    Certificates: []tls.Certificate{cert},
-    MinVersion:   tls.VersionTLS13,
-    MaxVersion:   tls.VersionTLS13,
-}
+cfg := tlsq.StrictServerConfig(cert)
+// Its VerifyConnection callback rejects classical negotiated groups.
 ```
 
 ### Wrong (disables post-quantum key exchange)

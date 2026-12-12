@@ -1,33 +1,30 @@
-// Package hybrid implements the same key exchange construction that TLS 1.3
-// uses for its X25519MLKEM768 group: a *hybrid* key exchange combining
+// Package hybrid demonstrates a key exchange inspired by TLS 1.3's
+// X25519MLKEM768 group: a *hybrid* key exchange combining
 // classical X25519 elliptic-curve Diffie-Hellman with the post-quantum
 // ML-KEM-768 key encapsulation mechanism (FIPS 203).
 //
 // # Why hybrid?
 //
-// A hybrid construction is secure if *either* component is secure. If Shor's
-// algorithm ever breaks X25519, ML-KEM still protects the session; if an
-// attack ever breaks ML-KEM's lattice assumptions, X25519 still protects it.
-// Until a scheme is battle-tested for decades, hybrids are the conservative,
-// standards-track choice — which is why NIST, IETF (TLS), Cloudflare, and
-// Google all ship hybrids rather than pure post-quantum key exchange.
+// A properly designed hybrid protocol can preserve secrecy while either
+// component remains secure. The surrounding protocol must still bind peers,
+// transcripts, and application data; this exchange alone is unauthenticated.
+// Use crypto/tls for production TLS and lib/hpke for standardized encryption.
 //
-// # How X25519MLKEM768 works in TLS 1.3
+// # This package's key exchange
 //
 //   - The client generates an ML-KEM-768 key pair and an X25519 key pair, and
-//     posts both public keys in its KeyShare extension.
+//     posts both public keys to the responder.
 //   - The server generates an ephemeral X25519 key pair, *encapsulates* a
 //     shared secret to the client's ML-KEM public key, and returns its X25519
-//     public key plus the ML-KEM ciphertext in its own KeyShare.
+//     public key plus the ML-KEM ciphertext in its own key share.
 //   - The client decapsulates the ciphertext to recover the ML-KEM shared
 //     secret; both sides compute the X25519 shared secret.
-//   - The two secrets are concatenated (X25519 secret || ML-KEM secret) and
-//     fed into the TLS 1.3 key schedule as the "ECDH secret".
+//   - The two secrets are concatenated (X25519 secret || ML-KEM secret).
 //
-// This package mirrors that flow with an explicit, inspectable API so you can
-// see every byte: public keys are exchanged, the responder produces a
-// KeyShare (ephemeral X25519 public key + ML-KEM ciphertext), and both sides
-// derive the same 64-byte hybrid secret.
+// This is not the RFC 10024 TLS wire format: X25519MLKEM768 puts the ML-KEM
+// component first in both key shares and the shared secret. This package
+// puts X25519 first for its serialized values and 64-byte secret. Use
+// crypto/tls for interoperable TLS; do not send these bytes as TLS key shares.
 package hybrid
 
 import (
@@ -133,7 +130,7 @@ func (i *Initiator) Public() PublicKey {
 // Finish completes the exchange once the responder's KeyShare is received.
 // It decapsulates the ML-KEM ciphertext and computes the X25519 shared
 // secret, returning the combined 64-byte hybrid secret
-// (X25519Secret || MLKEMSharedSecret), exactly as the TLS key schedule uses it.
+// (X25519Secret || MLKEMSharedSecret), in this package's custom order.
 func (i *Initiator) Finish(share KeyShare) ([]byte, error) {
 	ssK, err := i.dk.Decapsulate(share.Ciphertext)
 	if err != nil {

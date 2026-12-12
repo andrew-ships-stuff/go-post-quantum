@@ -24,7 +24,7 @@ import (
 
 var grpcCmd = &cobra.Command{
 	Use:   "grpc",
-	Short: "Quantum-safe gRPC service (TLS 1.3 + X25519MLKEM768, optional ML-DSA auth)",
+	Short: "gRPC demo with PQ-capable TLS and optional ML-DSA auth",
 }
 
 var (
@@ -37,11 +37,11 @@ var (
 
 var grpcServeCmd = &cobra.Command{
 	Use:   "serve",
-	Short: "Run the quantum-safe gRPC Greeter service",
-	Long: `Starts a gRPC server over TLS with Go's quantum-safe defaults:
+	Short: "Run the gRPC Greeter demo service",
+	Long: `Starts a gRPC server over TLS with Go's PQ-capable defaults:
 
   • grpc-go uses crypto/tls under the hood, so TLS 1.3 connections
-    automatically negotiate X25519MLKEM768 (hybrid ML-KEM-768 + X25519).
+    can negotiate X25519MLKEM768 (hybrid ML-KEM-768 + X25519).
   • Per-RPC PQ info (negotiated group, cipher suite) is extracted from the
     TLS connection state and returned inside every reply.
   • Optional --auth adds ML-DSA (FIPS 204) request authentication: callers
@@ -117,7 +117,7 @@ Try it:
 
 		fmt.Println()
 		fmt.Println(tlsq.Notice())
-		fmt.Printf("gRPC serving on %s (TLS, quantum-safe defaults)\n", grpcAddr)
+		fmt.Printf("gRPC serving on %s (TLS, PQ-capable defaults)\n", grpcAddr)
 		fmt.Printf("try: gopq grpc call --addr %s --name Ada\n\n", lis.Addr())
 
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -152,8 +152,8 @@ var (
 
 var grpcCallCmd = &cobra.Command{
 	Use:   "call",
-	Short: "Call the gRPC Greeter service and report the PQ handshake",
-	Long: `Dials the gRPC server using Go's quantum-safe TLS defaults (X25519MLKEM768
+	Short: "Call the gRPC Greeter service and report the negotiated group",
+	Long: `Dials the gRPC server using Go's PQ-capable TLS defaults (X25519MLKEM768
 offered automatically) and prints the negotiated group carried by the RPC.
 
 With --auth, the call is signed with an ML-DSA identity (created on first
