@@ -17,7 +17,7 @@ require (
 	github.com/open-quantum-safe/liboqs-go v0.16.0
 	github.com/spf13/cobra v1.10.2
 	google.golang.org/api v0.317.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.85.1
 	google.golang.org/protobuf v1.36.12
 )
 
