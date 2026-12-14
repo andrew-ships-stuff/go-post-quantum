@@ -12,7 +12,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/gcs-demo ./example
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/azure-blob-demo ./examples/azure/blob
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/certsign-demo ./examples/certsign
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates
 COPY --from=build /out/* /usr/local/bin/
 WORKDIR /work
